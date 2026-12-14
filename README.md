@@ -1,66 +1,97 @@
-# inspire-cli-generator (Python)
+# Inspire CLI Generator
 
-เวอร์ชัน Python ของ `inspire-cli-generator` (เดิมเป็น Kotlin/Spring Boot ซึ่งพอร์ตมาจาก Groovy อีกที) —
-เครื่องมือที่สร้างชุดคำสั่ง InspireCLI จาก `config.yaml` แล้วสั่งรัน Quadient Inspire Designer แบบ batch
-พร้อม **GUI แบบ desktop** (ไม่ต้องเปิด browser/รัน web server เหมือนเวอร์ชัน Kotlin เดิม)
+[![CI](https://github.com/jaturon2526/python/actions/workflows/ci.yml/badge.svg)](https://github.com/jaturon2526/python/actions/workflows/ci.yml)
+[![release](https://img.shields.io/github/v/release/jaturon2526/python)](https://github.com/jaturon2526/python/releases/latest)
 
-## 1. โครงสร้างเดิม (Kotlin) ทำอะไรบ้าง
+เครื่องมือบน Windows สำหรับรันงาน **Quadient Inspire Designer** แบบ batch: อ่านค่าจาก `config.yaml`
+สร้างชุดคำสั่ง InspireCLI / InspirePSCLI แล้วสั่งรันทีเดียวหลายงาน ไม่ต้องเปิด Designer รันทีละงานด้วยมือ
+สร้างด้วย Python 3.14
 
-| ไฟล์เดิม (Kotlin) | หน้าที่ | พอร์ตไปเป็น |
-|---|---|---|
-| `Main.kt` | CLI entry point: โหลด config → build คำสั่งต่อ output → เขียนลง batch file → รัน InspireCLI | `main.py` + `inspirecli/cli.py` |
-| `WebServer.kt` + `ConfigController.kt` + `static/index.html` | Spring Boot web server + REST API + หน้าเว็บสำหรับแก้ config/กด Generate/ดู log | `inspirecli/gui.py` (desktop GUI, ไม่มี web server) |
-| `config/AppConfig.kt` | data class ของ config ทั้งหมด | `inspirecli/app_config.py` (Python dataclasses) |
-| `config/ConfigLoader.kt` | โหลด YAML + resolve `${a.b.c}` placeholder | `inspirecli/config_loader.py` |
-| `service/InspireService.kt` | build argument list + รัน process จริง | `inspirecli/inspire_service.py` |
-| `service/OutputFileType.kt` | enum `OutputFileType`/`DataOutputFileType` | `inspirecli/output_file_type.py` |
-| (ไม่มี — เป็นของใหม่) | รวม logic การ generate ที่ `Main.kt`/`ConfigController` ทำซ้ำกันสองที่ ให้เหลือจุดเดียว | `inspirecli/runner.py` |
+- **หน้าจอ desktop** แก้ config, กด Generate และดู log สด มีให้เลือกสองแบบ: Tk (CustomTkinter, ค่าเริ่มต้น) และ Qt (PySide6)
+- **โหมด CLI** ไม่เปิดหน้าจอ ใช้กับ script หรือ Task Scheduler ได้ โดยใช้ `config.yaml` ไฟล์เดียวกับหน้าจอ
+- Inputs / Param Inputs / Outputs / Cacher / External Workflows / External Tools / Formatters (PSCLI)
+  แก้ทีละแถวได้ในหน้าจอ อ่านรายการ parameter จากไฟล์ `.wfd` ได้ และทดสอบ Formatter ได้
+- เชื่อมต่อ ICM: เลือก branch และ approval state ได้ รหัสผ่านใน config.yaml ถูกเข้ารหัส (`ENC2:` AES-GCM)
+- แจกเป็น exe ได้ ไม่ต้องลง Python (ดาวน์โหลดจากหน้า [Releases](https://github.com/jaturon2526/python/releases))
 
-`config/config.yaml` และ `job-config/*.job` **ใช้ไฟล์เดิมได้เลยไม่ต้องแก้** — InspireCLI อ่านไฟล์ `.job`
-ตรงๆ ไม่ผ่านโค้ดเรา และ schema ของ `config.yaml` เหมือนเดิมทุกประการ (ดูข้อ 3)
+## สารบัญ
 
-## 2. สิ่งที่เปลี่ยนไปจากเวอร์ชัน Kotlin (และทำไม)
+- [ติดตั้ง](#ติดตั้ง)
+- [วิธีใช้งาน](#วิธีใช้งาน)
+- [ไฟล์ตั้งค่า](#ไฟล์ตั้งค่า)
+- [โครงสร้างโปรเจกต์](#โครงสร้างโปรเจกต์)
+- [พัฒนาต่อ](#พัฒนาต่อ)
+- [CI และความปลอดภัย](#ci-และความปลอดภัย)
+- [ขั้นตอนออก release](#ขั้นตอนออก-release)
+- [สแกน SonarQube](#สแกน-sonarqube)
+- [ที่มา](#ที่มา)
 
-1. **GUI เปลี่ยนจาก Web UI (Spring Boot + browser) เป็น Desktop GUI (CustomTkinter).**
-   ตามที่เลือกไว้ — ได้แอปแบบหน้าต่างเดียว ไม่ต้องเปิด browser ไม่ต้องมี server แยก รันบนเครื่อง user
-   ได้เลยเหมือนโปรแกรม desktop ทั่วไป
+คู่มือผู้ใช้ฉบับเต็มอยู่ที่ [MANUAL.md](MANUAL.md) และในโปรแกรม (ปุ่ม User Manual → [manual/index.html](manual/index.html))
 
-2. **หน้า GUI แก้ config ตาม schema จริง ไม่ใช่ generic key-value เหมือนของเดิม.**
-   Web UI เดิม (`index.html` + `ConfigController.addParameter/deleteParameter`) แก้ค่าใน
-   top-level `parameters` map แบบ generic (`name -> value` อะไรก็ได้) ซึ่ง**ไม่ตรงกับโครงสร้างจริง**ที่
-   `generateOutput()`/`Main.kt` ใช้งาน (`parameters.inputs` / `parameters.paramInputs` /
-   `parameters.outputs`) — แก้ parameter ผ่านหน้าเว็บเดิมจึงไม่ส่งผลอะไรกับการรัน generate จริงๆ (บั๊ก/
-   ของที่ทำค้างไว้ในโปรเจกต์เดิม) เวอร์ชัน Python นี้แก้ตรงจุดนี้โดยให้ GUI แก้ **โครงสร้างจริง** ทั้งหมด:
-   Settings / Tools / Path / ICM เป็นฟอร์มธรรมดา และ Inputs / Param Inputs / Outputs เป็นรายการที่
-   เพิ่ม/ลบ/แก้ได้ทีละแถว ตรงกับสิ่งที่ Generate ใช้จริง 100%
+## ติดตั้ง
 
-3. **`app` และ `database` section ไม่มีช่องให้แก้ใน GUI** เพราะไม่มีโค้ดจุดไหนอ่านค่าพวกนี้เลย (ตรงกับที่
-   README เดิมของ Kotlin ระบุไว้ใน "ข้อ 4") แต่ยังคง**อ่าน/เขียนกลับเข้า config.yaml เหมือนเดิมทุก
-   ตัวอักษร** ไม่ได้ลบทิ้ง เผื่อมีเครื่องมืออื่นอ่าน config ไฟล์เดียวกัน
+### แบบ exe (ไม่ต้องมี Python)
 
-4. **แก้ config ผ่าน GUI จะเก็บ placeholder (`${path.input}`) ไว้เหมือนเดิม ไม่ resolve ทิ้ง** — เหมือนพฤติกรรม
-   `ConfigController` เดิมที่อ่าน/เขียน YAML ดิบ (ไม่ผ่าน `ConfigLoader`) ตอนแก้ config ส่วน
-   การ resolve `${a.b.c}` จะเกิดเฉพาะตอนกด **Generate** เท่านั้น (ผ่าน `config_loader.load()` เหมือน
-   `ConfigLoader.load()` เดิม) ทำให้ config.yaml ยังอ่านง่ายและ DRY เหมือนเดิม
+1. ดาวน์โหลด `InspireCliGenerator-vX.Y.Z.zip` จากหน้า [Releases](https://github.com/jaturon2526/python/releases/latest)
+2. แตกไฟล์ไว้ในโฟลเดอร์ที่เขียนไฟล์ได้ จะได้ `InspireCliGenerator.exe`, `InspireCliGenerator-cli.exe` และ `_internal\`
+   (`_internal\` ต้องอยู่ข้าง exe เสมอ)
+3. copy `config\config.example.yaml` เป็น `config\config.yaml` แล้วเปิด `InspireCliGenerator.exe` เพื่อแก้ค่า
 
-5. **กด Generate จะ auto-save ฟอร์มลง config.yaml ให้ก่อนเสมอ** กันเคสลืมกด Save แล้ว generate
-   ด้วยค่าเก่าบนดิสก์ (เว็บเดิมไม่มีปัญหานี้เพราะปุ่ม add/edit/delete parameter เขียนไฟล์ทันทีอยู่แล้ว)
+### แบบรันจากโค้ด
 
-6. **Log ระหว่างรัน InspireCLI เป็นแบบ stream สด** (subprocess stdout ทีละบรรทัด) ไม่ใช่ inherit
-   stdout ของ process แม่เหมือน Kotlin (ซึ่งใช้ได้เพราะมี console จริง) — เพราะ GUI desktop ไม่มี console
-   ให้ inherit จึงอ่านทีละบรรทัดแล้วส่งเข้า log panel ของ GUI แบบ real-time แทน
+```powershell
+git clone https://github.com/jaturon2526/python.git inspire-cli-generator
+cd inspire-cli-generator
+pip install -r requirements.txt
+copy config\config.example.yaml config\config.yaml
+python main.py
+```
 
-7. **รองรับทั้ง CLI mode และ GUI mode ในไฟล์เดียว** (`main.py`) — ไม่ใส่ argument = เปิด GUI, ใส่ path
-   config.yaml = รันแบบ headless เหมือน `run_inspirecli.bat/.sh` เดิม ไม่ต้อง build คนละตัวเหมือน
-   Kotlin ที่ต้องเปลี่ยน `mainClass` ใน `build.gradle.kts` ระหว่าง CLI/Web mode
+ต้องใช้ Python จาก [python.org](https://www.python.org/downloads/) (มี `tkinter` มาด้วย)
 
-8. **quoting ของ argument ตอนสร้าง batch command และตอนรัน `InspireCLI.exe` คงพฤติกรรมเดิมทุก
-   ตัวอักษร** (ดูหมายเหตุใน `inspire_service.py`) ด้วยเหตุผลเดียวกับ README เดิม: ระบบนี้วิ่งกับ
-   InspireCLI จริงใน production ไม่อยากเปลี่ยนพฤติกรรมที่ไม่ได้ทดสอบระหว่างพอร์ตภาษา
+## วิธีใช้งาน
 
-## 3. Config: schema เดิมทุกประการ
+```powershell
+python main.py                       # เปิดหน้าจอตาม "gui" ใน app_state.json (ค่าเริ่มต้น tk)
+python main.py --qt                  # เปิดหน้าจอ Qt (--tk = หน้าจอ Tk) ไม่สนค่าใน app_state.json
+python main.py config/config.yaml    # รันแบบ CLI ไม่เปิดหน้าจอ
+python main.py --cli                 # รันแบบ CLI ด้วย config/config.yaml (หรือ config.yaml) ในโฟลเดอร์ปัจจุบัน
+python main.py --version             # แสดงเวอร์ชัน
+```
 
-`config/config.yaml` **ใช้ไฟล์เดิมจากเวอร์ชัน Kotlin ได้เลย** ไม่ต้องแก้ syntax หรือ key ใดๆ:
+ไฟล์ช่วยรันบน Windows:
+
+| ไฟล์ | ทำอะไร |
+| --- | --- |
+| `run_gui.bat` | เปิดหน้าจอ |
+| `run_gui_qt.bat` | เปิดหน้าจอ Qt |
+| `run_inspirecli.bat` / `.sh` | รันแบบ CLI ด้วย `config\config.yaml` ใช้ `dist\InspireCliGenerator-cli.exe` ถ้ามี ไม่มีก็ใช้ `python main.py` เขียนผลลง `execution_log.txt` |
+
+exe ใช้แบบเดียวกัน: `InspireCliGenerator.exe` = หน้าจอ, `InspireCliGenerator-cli.exe config\config.yaml` = CLI
+
+**เลือกหน้าจอเริ่มต้น:** แก้ `"gui"` ใน `app_state.json` (โฟลเดอร์ที่เปิดโปรแกรม ไฟล์เดียวกับที่จำ config ล่าสุด)
+
+```json
+{
+  "gui": "qt",
+  "last_config_path": "..."
+}
+```
+
+`"tk"` หรือไม่ใส่ = หน้าจอ Tk, `"qt"` = หน้าจอ Qt ถ้ายังไม่มี key นี้ โปรแกรมจะเขียน `"gui": "tk"` ให้เอง
+และไม่เปลี่ยนค่าที่ตั้งไว้แล้ว ถ้าเลือก `"qt"` แต่เครื่องนั้นไม่มี PySide6 จะเปิดหน้าจอ Tk แทน
+
+## ไฟล์ตั้งค่า
+
+| ไฟล์ | หมายเหตุ |
+| --- | --- |
+| `config/config.example.yaml` | template ที่อยู่ใน git |
+| `config/config.yaml` | config จริงของแต่ละเครื่อง (host / user / password) **ไม่อยู่ใน git** |
+| `config/secret.key` | key เข้ารหัสรหัสผ่าน สร้างให้อัตโนมัติตอน Save ครั้งแรก **ห้าม commit ห้ามลบ** (ลบแล้วรหัสผ่านเดิมถอดไม่ได้) |
+| `app_state.json` | จำ config ล่าสุด, หน้าจอที่เลือก, ส่วนที่พับ/กางไว้ **ไม่อยู่ใน git** |
+| `job-config/*.job` | ตัวอย่างไฟล์ job ของ InspireCLI — Address / Token ของ Quadient Cloud เว้นว่างไว้ ใส่ของตัวเองก่อนใช้ |
+
+โครง `config.yaml`:
 
 ```yaml
 settings: {...}
@@ -75,140 +106,99 @@ parameters:
   outputs: [...]
 ```
 
-`config_loader.py` โหลด YAML ด้วย `PyYAML` แล้วเดินหาทุก string ที่มี `${a.b.c}` แทนที่ด้วยค่าจริงจาก
-map เดียวกัน (พฤติกรรมเหมือน `ConfigLoader.kt` ทุกประการ รวมถึง `ConfigPlaceholderError` เมื่ออ้างอิง
-key ที่ไม่มีจริง)
+ค่าแบบ `${path.input}` จะถูกแทนด้วยค่าจริงตอนกด Generate เท่านั้น ตอนแก้และบันทึกในหน้าจอจะเก็บ placeholder ไว้ตามเดิม
+กด Generate แล้วโปรแกรมจะบันทึกฟอร์มลง config.yaml ให้ก่อนเสมอ
 
-## 4. โครงสร้างโปรเจกต์
+## โครงสร้างโปรเจกต์
 
-```
-main.py                      entry point เดียว: ไม่ใส่ argument -> เปิด GUI, ใส่ path config -> รันแบบ CLI
+```text
+main.py                      entry point: เปิดหน้าจอ หรือรัน CLI
 inspirecli/
-  app_config.py              dataclasses ของ config ทั้งหมด (เดิม AppConfig.kt)
-  config_loader.py           โหลด + resolve YAML placeholder (เดิม ConfigLoader.kt)
-  inspire_service.py         create_batch_command + run_production (เดิม InspireService.kt)
-  output_file_type.py        OutputFileType / DataOutputFileType + resolve_output_type (เดิม OutputFileType.kt)
-  runner.py                  รวม logic การ generate ที่ CLI และ GUI ใช้ร่วมกัน (ของใหม่)
-  cli.py                     CLI entry point (เดิม Main.kt)
-  gui.py, gui_*.py           หน้าจอเดิม CustomTkinter (แทน WebServer.kt/ConfigController.kt/index.html)
-  ui_core/                   ส่วนที่ทุกหน้าจอใช้ร่วมกัน ไม่ import Tk/Qt: form_model (config <-> ช่องในฟอร์ม),
-                             config_document (เปิด/บันทึก/เข้ารหัสรหัสผ่าน), session (Generate, Read from .wfd, Test Formatter),
-                             display (สี log, ตัวกรอง dropdown, แถว -> config ฯลฯ), icons (ไอคอนปุ่ม + icon โปรแกรม วาดด้วย Pillow)
-  gui_qt/                    หน้าจอ PySide6 (Qt) ครบทุกช่องเท่าหน้าจอเดิม อยู่ใน exe ด้วย เลือกด้วย "gui" ใน app_state.json
+  app_config.py              dataclasses ของ config
+  config_loader.py           โหลด YAML + แทนค่า ${a.b.c}
+  inspire_service.py         สร้างและรันคำสั่ง InspireCLI (argv list ไม่ผ่าน shell)
+  pscli_dispatch.py          รันคำสั่ง InspirePSCLI (Formatters)
+  ips_client.py              คุยกับ IPS
+  external_tools.py          รัน External Tools ที่ผู้ใช้เขียนใน config
+  encryption.py              เข้ารหัส / ถอดรหัสรหัสผ่าน
+  runner.py                  logic ของ Generate ที่ CLI และหน้าจอใช้ร่วมกัน
+  cli.py                     โหมด CLI
+  gui.py, gui_*.py           หน้าจอ Tk (CustomTkinter)
+  gui_qt/                    หน้าจอ Qt (PySide6) ช่องและการทำงานเหมือนหน้าจอ Tk
+  ui_core/                   ส่วนที่ทั้งสองหน้าจอใช้ร่วมกัน ไม่ import Tk/Qt:
+                             form_model, config_document, session, display, icons
   assets/app.ico             icon โปรแกรม (สร้างจาก ui_core/icons.py)
-CLAUDE.md                    กติกาของโปรเจกต์: แก้หน้าจอต้องแก้ทั้ง Tk และ Qt + แผนที่ไฟล์คู่กัน
-config/config.yaml           ใช้ไฟล์เดิม
-job-config/*.job             ใช้ไฟล์เดิม ไม่ต้องแก้
-tests/                       pytest (พอร์ตจาก ConfigLoaderTest.kt / InspireServiceTest.kt)
-requirements.txt             PyYAML, customtkinter, cryptography, Pillow, PySide6-Essentials
-run_inspirecli.bat / .sh     รันแบบ CLI (เหมือนเดิม แค่เรียก python แทน java -jar)
-run_gui.bat                  เปิด GUI (double-click ได้เลยบน Windows)
-run_gui_qt.bat               เปิดหน้าจอใหม่ Qt (ต้องมี Python)
+config/config.example.yaml   template ของ config
+job-config/*.job             ตัวอย่างไฟล์ job
+manual/                      คู่มือในโปรแกรม (HTML + ภาพ)
+tests/                       pytest (Qt tests รันแบบ offscreen)
+build_exe.bat / .spec        build exe ด้วย PyInstaller
+CLAUDE.md                    กติกาโปรเจกต์: แก้หน้าจอต้องแก้ทั้ง Tk และ Qt พร้อมกัน + แผนที่ไฟล์คู่กัน
 ```
 
-## 5. วิธีติดตั้ง / รัน
-
-> **config.yaml ไม่อยู่ใน git แล้ว** (มี host/user/password ของแต่ละเครื่อง) — clone ใหม่ให้ copy จาก template ก่อน
-> `copy config\config.example.yaml config\config.yaml` แล้วแก้ค่าใน GUI ได้เลย กด Save Config แล้วรหัสผ่านจะถูกเข้ารหัส
-> (สร้าง `config/secret.key` ให้อัตโนมัติ — ห้าม commit ไฟล์นี้)
->
-> แนะนำติดตั้ง pre-commit (กัน commit secret / config จริงโดยไม่ตั้งใจ):
-> `pip install pre-commit && pre-commit install`
-
-```bash
-pip install -r requirements.txt      # PyYAML + customtkinter (ต้องมี Python 3.9+ ที่มี tkinter ติดมาด้วย
-                                      # ปกติ python.org installer บน Windows มี tkinter ให้อยู่แล้ว)
-
-python main.py                       # เปิด GUI
-python main.py --qt                  # เปิดหน้าจอใหม่ Qt (--tk = หน้าจอเดิม) ไม่สนค่าใน app_state.json
-python main.py config/config.yaml    # รันแบบ CLI/headless (ไม่เปิด GUI)
-
-python -m pytest                     # รัน unit test ทั้งหมด
-```
-
-**เลือกหน้าจอที่เปิดเป็นค่าเริ่มต้น:** แก้ `"gui"` ใน `app_state.json` (ไฟล์เดียวกับที่จำ config ล่าสุด
-อยู่ในโฟลเดอร์ที่รันโปรแกรม) ด้วยมือ ถ้ายังไม่มี key นี้ โปรแกรมจะเขียน `"gui": "tk"` ไว้บรรทัดแรกให้เองตอนเปิด
-และไม่เปลี่ยนค่าที่ตั้งไว้แล้ว
-
-```json
-{
-  "gui": "qt",
-  "last_config_path": "..."
-}
-```
-
-`"tk"` หรือไม่ใส่ = หน้าจอเดิม (CustomTkinter, ค่าเริ่มต้น), `"qt"` = หน้าจอใหม่ PySide6 ถ้าเลือก `"qt"`
-แต่ที่นั้นไม่มี Qt (ยังไม่ได้ `pip install -r requirements.txt` หรือ exe รุ่นเก่าที่ build ก่อนรวม Qt)
-จะเปิดหน้าจอเดิมแทน โปรแกรมจึงเปิดได้เสมอ exe ใน `dist\` (build จาก `build_exe.bat`) มีทั้งสองหน้าจอ
-อ่าน `app_state.json` จากโฟลเดอร์ที่เปิด exe: ดับเบิลคลิก exe = `dist\app_state.json`,
-ผ่าน `run_gui.bat` = `app_state.json` ของโปรเจกต์
-
-หรือบน Windows ดับเบิลคลิก `run_gui.bat` (เปิด GUI) หรือ `run_inspirecli.bat` (รันแบบ batch/CLI
-เหมือนเดิม) ก็ได้เช่นกัน
-
-## CI (GitHub Actions) และการออก release
-
-`.github/workflows/ci.yml` รันอัตโนมัติทุก push ขึ้น `main` และทุก Pull Request:
-
-| Job | ทำอะไร |
-|---|---|
-| Secret scan | gitleaks สแกน history ทั้งหมด ตามกฎใน `.gitleaks.toml` (มีกฎจับ `password:` plaintext ใน YAML เพิ่ม) |
-| Lint + tests | `ruff check .` (config ใน `ruff.toml`) และ `pytest` |
-| Dependency audit | `pip-audit` ตรวจ library ใน `requirements.txt` และ `requirements-dev.txt` กับฐานข้อมูลช่องโหว่ (CVE) ถ้าเจอ run จะแดงและไม่ build exe — แก้โดยขยับเวอร์ชันใน requirements |
-| Build Windows exe | เฉพาะเมื่อ push tag `v*` หรือกด "Run workflow" — สร้าง exe แล้วแนบเป็น Artifact (มีแค่ `config.example.yaml` ไม่มี config จริง/secret.key) |
-| GitHub Release | เฉพาะ tag `v*` หลัง build ผ่าน — zip โฟลเดอร์โปรแกรมแล้วสร้างหน้า Release (เก็บถาวร ไม่หายใน 30 วันแบบ Artifact) ข้อความ Release สร้างอัตโนมัติ: รายการของเวอร์ชันนั้นใน changelog ของ `MANUAL.md` ตามด้วยรายการ commit ตั้งแต่ tag ก่อนหน้า แยกเป็น Features / Fixes / Other ตาม Conventional Commits |
-
-### ขั้นตอนออก release (ทำแบบนี้ทุกครั้ง)
-
-รันใน PowerShell บนเครื่อง dev เสมอ ห้ามสั่ง git จาก VM ของ Claude เพราะ VM ลบไฟล์ใน
-โฟลเดอร์นี้ไม่ได้ และจะทิ้ง `.git/index.lock` ไว้
+## พัฒนาต่อ
 
 ```powershell
-cd G:\python-projects\inspire-cli-generator\python
+pip install -r requirements.txt -r requirements-dev.txt
+pre-commit install                   # กัน commit secret / config จริงโดยไม่ตั้งใจ
 
-python -m ruff check .       # ถ้ายังไม่มี ruff: pip install -r requirements-dev.txt
-python -m pytest -q          # รันเทสต์ทั้งหมดรวม GUI ก่อน (ต้องผ่านทั้งหมด)
+python -m ruff check .
+python -m pytest -q
+python -m pip_audit -r requirements.txt -r requirements-dev.txt
+```
+
+- แก้หน้าจอ (ช่อง ปุ่ม dialog ข้อความ log) ต้องแก้ทั้งหน้าจอ Tk และ Qt ใน change เดียวกัน พร้อม test ของทั้งสอง
+  ส่วนที่ไม่ใช่การวาดหน้าจอให้อยู่ใน `inspirecli/ui_core/` — รายละเอียดใน [CLAUDE.md](CLAUDE.md)
+- build exe: `build_exe.bat` (ปิดโปรแกรมก่อน) ได้ `dist\InspireCliGenerator.exe`, `dist\InspireCliGenerator-cli.exe`
+  และ `dist\_internal\` ก่อนแจกให้ลบ `dist\config\config.yaml` และ `secret.key` ออก
+- Conventional Commits: `feat(...)`, `fix(...)`, `docs:`, `refactor:`, `test:`, `ci:`, `chore:`
+- ห้าม commit `config.yaml`, `secret.key`, `app_state.json`
+
+## CI และความปลอดภัย
+
+`.github/workflows/ci.yml` รันทุก push ขึ้น `main`, ทุก Pull Request และทุก tag `v*`:
+
+| Job | ทำอะไร |
+| --- | --- |
+| Secret scan | gitleaks สแกน history ทั้งหมด ตามกฎใน `.gitleaks.toml` (มีกฎจับ `password:` plaintext ใน YAML เพิ่ม) |
+| Lint + tests | `ruff check .` และ `pytest` บน Linux (Qt แบบ offscreen) |
+| Dependency audit | `pip-audit` ตรวจ library ใน requirements กับฐานข้อมูลช่องโหว่ (CVE) ถ้าเจอจะไม่ build exe — แก้โดยขยับเวอร์ชันใน requirements |
+| Build Windows exe | เฉพาะ tag `v*` หรือกด "Run workflow" — tag ต้องตรงกับ `__version__` (มีแค่ `config.example.yaml` ไม่มี config จริง / secret.key) |
+| GitHub Release | เฉพาะ tag `v*` — zip โปรแกรมแล้วสร้างหน้า Release ข้อความมาจาก changelog ใน `MANUAL.md` ตามด้วย commit ตั้งแต่ tag ก่อนหน้า แยก Features / Fixes / Other |
+
+นอกจากนี้ GitHub เปิดไว้: **Dependabot** (แจ้งเตือน + เปิด PR อัปเดต library ที่มีช่องโหว่), **CodeQL**
+(สแกนโค้ด Python) และ **secret scanning + push protection**
+
+## ขั้นตอนออก release
+
+```powershell
+python -m ruff check .
+python -m pytest -q
 python -m pip_audit -r requirements.txt -r requirements-dev.txt   # ต้องขึ้น "No known vulnerabilities found"
 
 # 1. bump inspirecli/__init__.py -> __version__ = "X.Y.Z"
-python -c "import inspirecli; print(inspirecli.__version__)"   # ต้องตรงกับ tag ที่จะสร้าง (CI ตรวจซ้ำ ถ้าไม่ตรงจะไม่ build exe)
-#    และเพิ่มรายการ "- **X.Y.Z — ...**" ใน changelog ของ MANUAL.md (หัวข้อ 9) ซึ่งจะเป็นข้อความของหน้า Release
-# 2. add เฉพาะไฟล์ที่แก้ ระบุชื่อทีละไฟล์ (ห้าม `git add .`)
-git add inspirecli/__init__.py inspirecli/<ไฟล์ที่แก้>.py tests/<ไฟล์เทสต์>.py
-git commit -m 'fix(scope): ...'      # Conventional Commits: feat / fix / docs / refactor / test / chore
+# 2. เพิ่ม "- **X.Y.Z — ...**" ใน changelog ของ MANUAL.md (หัวข้อ 9) = ข้อความหน้า Release
+# 3. แก้เวอร์ชันและวันที่ใน manual/index.html (chip ด้านบน + footer)
+git add inspirecli/__init__.py MANUAL.md manual/index.html   # ระบุไฟล์ทีละไฟล์ ห้าม git add .
+git commit -m "chore: release X.Y.Z"
 git tag vX.Y.Z
-git push origin main
-git push origin vX.Y.Z
+git push origin main vX.Y.Z
 ```
 
-จากนั้นดูที่แท็บ Actions: run ของ tag จะ build exe แล้วสร้าง Release → ดาวน์โหลด `InspireCliGenerator-vX.Y.Z.zip` จากหน้า Releases
+run ของ tag จะ build exe แล้วสร้าง Release ให้ → ดาวน์โหลด `InspireCliGenerator-vX.Y.Z.zip` จากหน้า Releases
 
 กติกา
-- ห้าม commit `config.yaml`, `secret.key`, `app_state.json` (มีรหัสผ่าน / key / path เครื่อง)
+
 - เลขเวอร์ชัน: fix = Z+1, feature ใหม่ = Y+1 (Z=0)
-- tag ที่ push ไปแล้วไม่แก้/ไม่ลบ ถ้าพลาดให้ออกเวอร์ชันใหม่ (เช่น v1.15.3 → v1.15.4)
-- ก่อนแจก exe ให้ลบ `dist\config\config.yaml` และ `secret.key` ออก
+- **tag ที่ push ไปแล้วไม่แก้/ไม่ลบ** ถ้าพลาดให้ออกเวอร์ชันใหม่ (เช่น v1.17.0 → v1.17.1)
+- งานใหญ่ทำบน branch แยก ทดสอบจนเสร็จแล้ว `git merge --ff-only` กลับ `main` ก่อนออก release
 
-กรณีงานใหญ่ที่ทำบน branch แยก (เช่น `feat/pscli-formatters`): ทดสอบบน branch นั้นจนเสร็จ
-แล้ว merge กลับ `main` ก่อน จากนั้นทำขั้นตอนข้างบนตามปกติ
+## สแกน SonarQube
 
-```powershell
-git checkout main
-git merge --ff-only feat/<ชื่อ branch>   # ถ้า ff-only ไม่ผ่าน แปลว่า main มี commit ใหม่ -> หยุดแล้วถามก่อน
-# ...ruff / pytest / bump / commit / tag / push ตามข้างบน
-git branch -d feat/<ชื่อ branch>
-git push origin --delete feat/<ชื่อ branch>
-```
-
-รันเช็กแบบเดียวกับ CI ในเครื่อง: `python -m ruff check .` และ `python -m pytest -q`
-
-### สแกน SonarQube (ก่อนออก release ที่แก้โค้ดเยอะ)
-
-ค่าโปรเจกต์อยู่ใน `sonar-project.properties` (project key `inspire-cli-generator`) เครื่องมือติดตั้งจาก
+ค่าโปรเจกต์อยู่ใน `sonar-project.properties` (project key `inspire-cli-generator`) เครื่องมือมาจาก
 `requirements-dev.txt` (`pysonar`, `pytest-cov`) server อยู่ที่ `http://localhost:9000`
 
 ```powershell
-cd G:\python-projects\inspire-cli-generator\python
 $env:SONAR_HOST_URL = "http://localhost:9000"
 $env:SONAR_TOKEN = Read-Host "Sonar token" -MaskInput     # ห้ามใส่ token ในไฟล์หรือ commit
 
@@ -219,7 +209,7 @@ pysonar 2>&1 | Tee-Object .scannerwork\pysonar.log
 แล้วดูผลที่ `http://localhost:9000/dashboard?id=inspire-cli-generator` แท็บ **New Code** ต้องผ่าน quality gate
 (new issues = 0, coverage ≥ 80%, duplications ≤ 3%)
 
-ถ้าต้องส่งรายการ issue ให้คนอื่นหรือ Claude ช่วยแก้ ดึงลงไฟล์ (ไฟล์ไม่มี token):
+ดึงรายการ issue ลงไฟล์ (ไฟล์ไม่มี token):
 
 ```powershell
 $h = @{ Authorization = "Bearer $env:SONAR_TOKEN" }
@@ -228,30 +218,22 @@ Invoke-RestMethod -Headers $h "$env:SONAR_HOST_URL/api/issues/search?componentKe
 ```
 
 กติกา
-- token ใช้แบบ **Project Analysis Token** ของ `inspire-cli-generator` เท่านั้น (token ของ project อื่นจะได้
-  `You're not authorized to analyze this project`)
-- `coverage.xml` และ `.scannerwork/` อยู่ใน `.gitignore` แล้ว ไม่ต้อง commit
+
+- token ใช้แบบ **Project Analysis Token** ของ `inspire-cli-generator` เท่านั้น
 - ห้ามกด Won't fix / False positive หรือใส่ `# NOSONAR` โดยไม่เขียนเหตุผลไว้ในโค้ด
   (ตอนนี้มี 2 จุด: `ips_client._base_url` - IPS ให้ /metrics แค่ HTTP, `encryption._decrypt_legacy_cbc` - อ่านค่า `ENC:` แบบเก่าเพื่อแปลงเป็น `ENC2:`)
 
-## 6. ข้อจำกัดของการตรวจสอบในรอบนี้ (สำคัญ — อ่านก่อนใช้งานจริง)
+## ที่มา
 
-Sandbox ที่ใช้พอร์ตโค้ดนี้เป็น Linux แบบไม่มีจอ (headless) และไม่มี `tkinter` ติดตั้งอยู่ จึงได้:
+พอร์ตมาจากเวอร์ชัน Kotlin / Spring Boot (ซึ่งพอร์ตมาจาก Groovy อีกที) โดยเปลี่ยน Web UI เป็นหน้าจอ desktop
+`config.yaml` และไฟล์ `.job` ใช้ schema เดิมทุกประการ และการ quote argument ตอนสร้างคำสั่ง InspireCLI
+คงพฤติกรรมเดิมทุกตัวอักษร (ดูหมายเหตุใน `inspire_service.py`)
 
-- ตรวจ syntax ของทุกไฟล์ด้วย `python -m py_compile` ผ่านหมด
-- รัน unit test ทั้งหมด (`pytest`) ผ่านหมด (8/8) — ครอบคลุม config loader + placeholder resolution +
-  การ build batch command ทุก edge case ที่เทสต์เดิมของ Kotlin ครอบคลุม
-- รัน CLI แบบ end-to-end กับ config จำลอง (path ปลอมทั้งหมด) แล้วตรวจว่า batch file ที่เขียนออกมา
-  มีรูปแบบตรงกับที่ Kotlin เดิมสร้าง (เทียบ argument ต่อ argument) และ error handling ทำงานถูกต้อง
-  เมื่อหา `InspireCLI.exe` ไม่เจอ
-
-**แต่ยังไม่ได้เปิดหน้าต่าง GUI จริงเพื่อดูด้วยตา** เพราะ sandbox นี้รัน GUI ไม่ได้เลย — กรุณารัน
-`python main.py` บนเครื่อง Windows ที่มี Python + tkinter จริงเป็นก้าวแรก แล้วส่ง error/screenshot
-กลับมาถ้าเจอปัญหา จะได้ไล่แก้ไปทีละจุดตามที่ตกลงกันไว้
-
-## 7. ขั้นต่อไปที่แนะนำ (ยังไม่ได้ทำในรอบนี้)
-
-- ทดสอบ GUI จริงบนเครื่อง Windows ที่ติดตั้ง Quadient Inspire Designer/InspireCLI.exe จริง
-- พิจารณาทำ `.exe` แบบ standalone ด้วย `pyinstaller` เพื่อแจกให้ user ที่ไม่มี Python ติดตั้งใช้งานได้เลย
-- พิจารณาย้าย secret (`icm.password`, `database.password`) ออกจากไฟล์ YAML แบบ plain text เหมือนที่
-  README เดิมของ Kotlin แนะนำไว้เช่นกัน
+| Kotlin เดิม | Python |
+| --- | --- |
+| `Main.kt` | `main.py` + `inspirecli/cli.py` |
+| `WebServer.kt` + `ConfigController.kt` + `static/index.html` | `inspirecli/gui.py`, `inspirecli/gui_qt/` |
+| `config/AppConfig.kt` | `inspirecli/app_config.py` |
+| `config/ConfigLoader.kt` | `inspirecli/config_loader.py` |
+| `service/InspireService.kt` | `inspirecli/inspire_service.py` |
+| `service/OutputFileType.kt` | `inspirecli/output_file_type.py` |
