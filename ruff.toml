@@ -1,0 +1,10 @@
+# Shared lint config - used identically by local runs (`ruff check .`) and CI.
+target-version = "py39"
+line-length = 120
+extend-exclude = ["build", "dist", "job-config"]
+
+[lint]
+# pycodestyle errors/warnings, pyflakes, bugbear
+select = ["E", "F", "W", "B"]
+# Long lines are mostly docstrings/comments in this codebase - not worth churn.
+ignore = ["E501"]

@@ -1,0 +1,32 @@
+# Normalize line endings: text files are stored with LF in the repository and
+# checked out with the platform's native EOL. Stops CRLF/LF-only "changes"
+# (config.yaml, *.job saved by Inspire Designer / the GUI on Windows) from
+# showing up as whole-file diffs.
+* text=auto
+
+# Source / config - LF in repo, native on checkout
+*.py    text diff=python
+*.md    text diff=markdown
+*.yaml  text
+*.yml   text
+*.json  text
+*.txt   text
+*.spec  text
+*.job   text
+
+# Windows scripts MUST stay CRLF or cmd.exe mis-parses labels/blocks
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# POSIX scripts MUST stay LF or the shebang breaks
+*.sh    text eol=lf
+
+# Binary - never touch
+*.docx  binary
+*.xlsx  binary
+*.pdf   binary
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.exe   binary
+*.key   binary

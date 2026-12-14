@@ -1,0 +1,65 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Packaging / build
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test / tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+.scannerwork/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local runtime output (generated when you run the app, not part of the source)
+execution_log.txt
+*.log
+
+# Secret key for encrypting icm.password / database.password in config.yaml
+# (see inspirecli/encryption.py) - never commit this, it's what makes the
+# encrypted values in config.yaml usable.
+secret.key
+
+# ---------------------------------------------------------------------------
+# Machine-local runtime state / config (never commit)
+# ---------------------------------------------------------------------------
+# GUI state: last-opened config path + expanded sections (per user/machine)
+app_state.json
+
+# Real config contains internal hosts, users and (encrypted) passwords.
+# Commit config/config.example.yaml instead; copy it to config.yaml locally.
+config/config.yaml
+dist/config/
+
+# Working notes, not source
+session_prompts_log.txt
+
+# ---------------------------------------------------------------------------
+# Secrets - defence in depth
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12

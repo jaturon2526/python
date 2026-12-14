@@ -1,0 +1,247 @@
+# CI for inspire-cli-generator (Python).
+#
+#   every push to main / every PR : secret scan + lint + tests + dependency audit (Linux, fast)
+#   tag v*  or  "Run workflow"    : the above + Windows .exe build    (artifact download)
+#   tag v* only                   : + GitHub Release with the zip     (Releases page)
+#
+# Release:  git tag v1.1.0 && git push origin v1.1.0
+#           -> Releases -> v1.1.0 -> InspireCliGenerator-v1.1.0.zip
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.14"
+  GITLEAKS_VERSION: "8.21.2"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # full history for gitleaks
+          persist-credentials: false
+
+      - name: Install gitleaks (checksum-verified)
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/$tarball"
+          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " $tarball\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tarball" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      # Full history every run. Rules: .gitleaks.toml (adds a YAML plaintext-
+      # password rule + false-positive allowlist).
+      - name: Scan full history
+        run: gitleaks git --no-banner --redact --verbose .
+
+  lint-test:
+    name: Lint + tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      # PySide6 (the Qt window) needs these system libraries even offscreen;
+      # the runner image does not have libEGL.so.1, so the Qt tests failed to import.
+      - name: Install Qt system libraries
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libopengl0 libxkbcommon0 libfontconfig1 libdbus-1-3 fonts-dejavu-core
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements.txt pytest "$(grep '^ruff' requirements-dev.txt)"
+          python -c "import tkinter; print('tkinter', tkinter.TkVersion)"
+
+      - name: Ruff
+        run: ruff check --output-format=github .
+
+      - name: Pytest
+        env:
+          QT_QPA_PLATFORM: offscreen
+          # Offscreen Qt looks for fonts here (PySide6 ships none); without them
+          # every text measures 0 wide.
+          QT_QPA_FONTDIR: /usr/share/fonts/truetype/dejavu
+        run: python -m pytest -q
+
+  # Known vulnerabilities (CVE / PYSEC / GHSA) in what we install - the
+  # program's libraries and the build tools. A finding fails the run and blocks
+  # the exe build; fix it by raising the version in requirements*.txt.
+  audit:
+    name: Dependency audit (pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install pip-audit
+        run: python -m pip install "$(grep '^pip-audit' requirements-dev.txt)"
+
+      - name: Audit requirements.txt and requirements-dev.txt
+        run: pip-audit --progress-spinner off -r requirements.txt -r requirements-dev.txt
+
+  build-exe:
+    name: Build Windows exe
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [secrets, lint-test, audit]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+
+              # A release tag must match the version shown in the app (About dialog,
+      # window title, .exe Properties) - see inspirecli/__init__.py.
+      - name: Check tag matches __version__
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = python -c "import inspirecli; print(inspirecli.__version__)"
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "Tag ${{ github.ref_name }} does not match inspirecli.__version__ = $version - bump it in inspirecli/__init__.py"
+          }
+
+      - name: Tests on Windows
+        run: python -m pytest -q
+
+      # Not build_exe.bat: it ends with `pause` (would hang CI) and copies the
+      # local config\ folder, which on a dev machine includes secret.key.
+      - name: PyInstaller
+        run: pyinstaller --noconfirm --clean build_exe.spec
+
+      # Folder build: move dist/InspireCliGenerator/* up into dist/ so the exe
+      # files keep their usual paths, next to dist/_internal/ (same as build_exe.bat).
+      - name: Move the build into dist/
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Get-ChildItem dist/InspireCliGenerator | Move-Item -Destination dist/
+          Remove-Item dist/InspireCliGenerator
+
+      - name: Assemble release folder (no secrets, no real config)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force dist/config | Out-Null
+          Copy-Item config/config.example.yaml dist/config/
+          Copy-Item -Recurse job-config dist/job-config
+          Copy-Item -Recurse manual dist/manual
+          $leaked = Get-ChildItem -Recurse dist -Include secret.key, config.yaml, app_state.json
+          if ($leaked) { throw "Refusing to package machine-local files: $($leaked.FullName -join ', ')" }
+          Get-ChildItem -Recurse dist | Select-Object FullName, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InspireCliGenerator-${{ github.ref_name }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  # A tag build also becomes a GitHub Release with the folder as a zip (kept,
+  # unlike the 30-day artifact). Only this job may write to the repo, and it
+  # runs no pip / PyInstaller code. Notes: the version's entry in MANUAL.md.
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-exe]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # all tags + history for the commit list
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: InspireCliGenerator-${{ github.ref_name }}
+          path: InspireCliGenerator-${{ github.ref_name }}
+
+      - name: Zip the program folder
+        run: zip -r -q "InspireCliGenerator-${GITHUB_REF_NAME}.zip" "InspireCliGenerator-${GITHUB_REF_NAME}"
+
+      # Notes = the version's MANUAL.md changelog entry (Thai, for users) + every
+      # commit since the previous tag, grouped by Conventional Commit type.
+      - name: Release notes
+        run: |
+          tr -d '\r' < MANUAL.md | awk -v v="- **${GITHUB_REF_NAME#v} " \
+            'index($0, v) == 1 {on = 1} on && /^$/ {exit} on {print}' > notes.md
+          [ -s notes.md ] || echo "Inspire CLI Generator ${GITHUB_REF_NAME}" > notes.md
+          prev="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          git log "${prev:+$prev..}${GITHUB_REF_NAME}" --no-merges --pretty='- %s (%h)' > "$RUNNER_TEMP/commits.txt"
+          section() {  # title, then grep options + pattern
+            local title="$1"; shift
+            local lines; lines="$(grep "$@" "$RUNNER_TEMP/commits.txt" || true)"
+            [ -z "$lines" ] || printf '\n### %s\n\n%s\n' "$title" "$lines" >> notes.md
+          }
+          printf '\n## Changes since %s\n' "${prev:-the first commit}" >> notes.md
+          section "Features" -E '^- feat(\(|:|!)'
+          section "Fixes" -E '^- fix(\(|:|!)'
+          section "Other" -vE '^- (feat|fix)(\(|:|!)'
+          [ -z "$prev" ] || printf '\n**Full Changelog**: %s/%s/compare/%s...%s\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$prev" "$GITHUB_REF_NAME" >> notes.md
+          cat notes.md
+
+      # A tag moved to a fixed commit runs again: then only the zip is replaced.
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          zip="InspireCliGenerator-${GITHUB_REF_NAME}.zip"
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag \
+              --title "Inspire CLI Generator ${GITHUB_REF_NAME}" --notes-file notes.md
+          fi

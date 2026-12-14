@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คู่มือการใช้งาน Inspire CLI Generator</title>
+<meta name="description" content="คู่มือการใช้งาน Inspire CLI Generator: ตั้งค่า อ่านข้อมูลจาก .wfd สร้างงานด้วย InspireCLI และแก้ปัญหาที่พบบ่อย">
+<style>
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --surface-2: #f0f2f8; --text: #1f2330; --muted: #5d6475;
+  --border: #e1e4ee; --accent: #3b82c4; --accent-2: #5b4fdb; --accent-soft: #e8f1fb;
+  --green: #2f9e57; --green-soft: #e7f6ec; --amber: #b7791f; --amber-soft: #fdf5e6;
+  --red: #c0392b; --red-soft: #fdecea; --code-bg: #f3f4f8; --shadow: 0 1px 2px rgba(20,24,40,.06), 0 4px 16px rgba(20,24,40,.06);
+  --radius: 12px; --sidebar: 290px;
+  --font: "Leelawadee UI", "Segoe UI", "Noto Sans Thai", Tahoma, "Sarabun", system-ui, sans-serif;
+  font-family: var(--font);
+}
+:root[data-theme="dark"] {
+  --bg: #12141b; --surface: #1a1d27; --surface-2: #222634; --text: #e6e8ef; --muted: #a0a7b8;
+  --border: #2d3242; --accent: #6aaee8; --accent-2: #9d93ff; --accent-soft: #1d2a3b;
+  --green: #4cc27a; --green-soft: #18291f; --amber: #e0a849; --amber-soft: #2c2416;
+  --red: #ef6b5d; --red-soft: #2e1b19; --code-bg: #0f1117; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12141b; --surface: #1a1d27; --surface-2: #222634; --text: #e6e8ef; --muted: #a0a7b8;
+    --border: #2d3242; --accent: #6aaee8; --accent-2: #9d93ff; --accent-soft: #1d2a3b;
+    --green: #4cc27a; --green-soft: #18291f; --amber: #e0a849; --amber-soft: #2c2416;
+    --red: #ef6b5d; --red-soft: #2e1b19; --code-bg: #0f1117; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.35);
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 76px; background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.75; }
+a { color: var(--accent); }
+code, kbd, pre { font-family: "Cascadia Mono", Consolas, "SFMono-Regular", Menlo, monospace; font-size: .9em; }
+code { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .05em .4em; }
+:not(pre) > code { overflow-wrap: anywhere; }  /* long vcs paths wrap on phones */
+kbd { background: var(--surface); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 6px; padding: 0 .4em; }
+
+/* ---------- top bar ---------- */
+.topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px;
+  padding: 10px 20px; background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.topbar .brand { font-weight: 700; white-space: nowrap; }
+.topbar .brand small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+.search { flex: 1; min-width: 0; max-width: 460px; margin-left: auto; position: relative; }
+.search input { width: 100%; padding: 8px 12px 8px 36px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface-2); color: var(--text); font: inherit; }
+.search input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+.search .count { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: .8em; }
+.iconbtn { border: 1px solid var(--border); background: var(--surface-2); color: var(--text); border-radius: 999px;
+  padding: 7px 12px; cursor: pointer; font: inherit; }
+.iconbtn:hover { border-color: var(--accent); }
+.menu-btn { display: none; }
+
+/* ---------- layout ---------- */
+.layout { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: calc(100vh - 57px); }
+nav.toc { position: sticky; top: 57px; height: calc(100vh - 57px); overflow: auto; padding: 18px 12px 40px 20px;
+  border-right: 1px solid var(--border); background: var(--surface); }
+nav.toc ol { list-style: none; margin: 0; padding: 0; }
+nav.toc li a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-size: .93em; line-height: 1.45; }
+nav.toc li a:hover { background: var(--surface-2); color: var(--text); }
+nav.toc li a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+nav.toc li.sub a { padding-left: 24px; font-size: .86em; }
+nav.toc .toc-title { font-size: .75em; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 10px 8px; }
+main { padding: 28px clamp(16px, 4vw, 56px) 80px; max-width: 1080px; width: 100%; }
+
+/* ---------- hero ---------- */
+.hero { background: linear-gradient(135deg, var(--accent-2), var(--accent)); color: #fff; border-radius: 18px;
+  padding: 34px 32px; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+.hero h1 { margin: 0 0 6px; font-size: clamp(1.6rem, 3.2vw, 2.3rem); line-height: 1.3; }
+.hero p { margin: 0; opacity: .92; max-width: 640px; }
+.hero .chips { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 8px; }
+.hero .chip { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.28); border-radius: 999px; padding: 3px 12px; font-size: .85em; }
+.quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin: 22px 0 8px; }
+.quick a { display: block; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px; text-decoration: none; color: var(--text); box-shadow: var(--shadow); transition: transform .15s, border-color .15s; }
+.quick a:hover { transform: translateY(-2px); border-color: var(--accent); }
+.quick b { display: block; margin-bottom: 2px; }
+.quick span { color: var(--muted); font-size: .9em; }
+
+/* ---------- sections ---------- */
+section.doc { margin-top: 44px; }
+section.doc > h2 { font-size: 1.55rem; margin: 0 0 6px; padding-top: 4px; display: flex; align-items: center; gap: 10px; }
+section.doc > h2 .num { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 10px;
+  background: var(--accent-soft); color: var(--accent); font-size: .95rem; flex: none; }
+section.doc h3 { font-size: 1.15rem; margin: 28px 0 6px; }
+.lead { color: var(--muted); margin-top: 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; box-shadow: var(--shadow); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; font-size: .94em; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { background: var(--surface-2); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+.table-wrap { overflow-x: auto; border-radius: var(--radius); }
+
+/* callouts */
+.callout { border-radius: var(--radius); padding: 12px 16px 12px 46px; margin: 16px 0; position: relative; border: 1px solid; }
+.callout::before { position: absolute; left: 16px; top: 12px; font-size: 1.05em; }
+.callout.tip { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
+.callout.tip::before { content: "💡"; }
+.callout.warn { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 40%, transparent); }
+.callout.warn::before { content: "⚠️"; }
+.callout.danger { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 40%, transparent); }
+.callout.danger::before { content: "⛔"; }
+.callout.info { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.callout.info::before { content: "ℹ️"; }
+.callout p { margin: 0; }
+.callout p + p { margin-top: 6px; }
+
+/* steps */
+ol.steps { counter-reset: step; list-style: none; padding: 0; margin: 14px 0; }
+ol.steps > li { counter-increment: step; position: relative; padding: 0 0 18px 50px; }
+ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--accent); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: .9em; }
+ol.steps > li::after { content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: var(--border); }
+ol.steps > li:last-child::after { display: none; }
+ol.steps > li > b:first-child { display: block; }
+
+/* code */
+.code { position: relative; margin: 12px 0; }
+.code pre { margin: 0; background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; overflow: auto; line-height: 1.55; }
+.copy { position: absolute; top: 8px; right: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--muted);
+  border-radius: 8px; font: inherit; font-size: .78em; padding: 2px 10px; cursor: pointer; }
+.copy:hover { color: var(--text); border-color: var(--accent); }
+
+/* figures with hotspots */
+figure.shot { margin: 18px 0 8px; }
+.shot-frame { position: relative; display: inline-block; max-width: 100%; border-radius: 10px; overflow: hidden;
+  border: 1px solid var(--border); box-shadow: var(--shadow); background: #ddd; line-height: 0; }
+.shot-frame img { display: block; max-width: 100%; height: auto; cursor: zoom-in; }
+.hs { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%;
+  background: var(--accent-2); color: #fff; font: 700 12px/26px system-ui, sans-serif; text-align: center; border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(0,0,0,.35); cursor: pointer; padding: 0; z-index: 2; }
+.hs::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--accent-2); opacity: .0; animation: pulse 2.4s infinite; }
+@keyframes pulse { 0% { opacity: .6; transform: scale(.8); } 70% { opacity: 0; transform: scale(1.5); } 100% { opacity: 0; } }
+.hs:hover, .hs:focus-visible, .hs.on { background: #f59e0b; outline: none; z-index: 4; }
+.hs .tip { display: none; position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); width: max-content; max-width: 260px;
+  background: #1f2330; color: #fff; text-align: left; font-family: var(--font); font-size: 13px; line-height: 1.5; font-weight: 400; padding: 8px 10px; border-radius: 8px; box-shadow: var(--shadow); white-space: normal; }
+.hs .tip b { display: block; font-size: 13px; }
+.hs:hover .tip, .hs:focus-visible .tip, .hs.on .tip { display: block; }
+.hs.low .tip { bottom: auto; top: calc(100% + 10px); }
+.hs.left .tip { left: 0; transform: none; }
+.hs.right .tip { left: auto; right: 0; transform: none; }
+figcaption { color: var(--muted); font-size: .9em; margin-top: 8px; line-height: 1.6; }
+.legend { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 16px; }
+.legend li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; cursor: pointer; line-height: 1.5; }
+.legend li:hover, .legend li.on { background: var(--accent-soft); }
+.legend .n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-2); color: #fff; font: 700 11px/22px system-ui, sans-serif; text-align: center; margin-top: 2px; }
+.legend b { display: block; font-size: .93em; }
+.legend span { color: var(--muted); font-size: .88em; }
+.hint { font-size: .85em; color: var(--muted); }
+
+/* flow diagram */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; margin: 18px 0; }
+.flow .node { flex: 1 1 140px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; text-align: center; box-shadow: var(--shadow); }
+.flow .node b { display: block; }
+.flow .node span { color: var(--muted); font-size: .85em; line-height: 1.45; display: block; }
+.flow .arrow { align-self: center; color: var(--muted); font-size: 1.3em; }
+
+/* accordion */
+details.faq { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin: 10px 0; box-shadow: var(--shadow); }
+details.faq summary { cursor: pointer; padding: 13px 16px; font-weight: 600; list-style: none; display: flex; gap: 10px; align-items: center; }
+details.faq summary::-webkit-details-marker { display: none; }
+details.faq summary::before { content: "▸"; color: var(--accent); transition: transform .15s; }
+details.faq[open] summary::before { transform: rotate(90deg); }
+details.faq .body { padding: 0 18px 14px 40px; }
+.tag { display: inline-block; font-size: .72em; font-weight: 600; border-radius: 999px; padding: 1px 9px; margin-left: auto; white-space: nowrap; }
+.tag.fixed { background: var(--green-soft); color: var(--green); }
+.tag.cfg { background: var(--accent-soft); color: var(--accent); }
+.tag.info { background: var(--amber-soft); color: var(--amber); }
+
+/* tabs */
+.tabs { margin: 14px 0; }
+.tabs [role="tablist"] { display: flex; gap: 6px; border-bottom: 1px solid var(--border); }
+.tabs [role="tab"] { border: 0; background: none; color: var(--muted); font: inherit; padding: 8px 14px; cursor: pointer; border-bottom: 2px solid transparent; }
+.tabs [role="tab"][aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+.tabs [role="tabpanel"] { padding-top: 10px; }
+
+/* lightbox */
+.lightbox { position: fixed; inset: 0; background: rgba(10,12,18,.88); display: none; align-items: center; justify-content: center; z-index: 60; padding: 24px; cursor: zoom-out; }
+.lightbox.open { display: flex; }
+.lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+
+/* search */
+mark.hit { background: #fde68a; color: inherit; border-radius: 3px; padding: 0 1px; }
+section.doc.dim { display: none; }
+.no-result { display: none; margin-top: 30px; }
+
+.totop { position: fixed; right: 20px; bottom: 20px; z-index: 20; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.totop.show { opacity: 1; pointer-events: auto; }
+footer { margin-top: 60px; color: var(--muted); font-size: .88em; border-top: 1px solid var(--border); padding-top: 16px; }
+
+@media (max-width: 520px) { .topbar .brand { display: none; } .search .count { display: none; } }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .topbar { padding: 8px 12px; gap: 8px; }
+  .topbar .brand { font-size: .95em; }
+  .search { min-width: 0; }
+  .hero { padding: 24px 20px; }
+  nav.toc { position: fixed; left: 0; top: 57px; width: min(86vw, 320px); z-index: 40; transform: translateX(-105%); transition: transform .2s; box-shadow: var(--shadow); }
+  nav.toc.open { transform: none; }
+  .menu-btn { display: inline-block; }
+  .topbar .brand small { display: none; }
+}
+@media print {
+  .topbar, nav.toc, .copy, .totop, .hs, .search { display: none !important; }
+  .layout { display: block; }
+  details.faq { break-inside: avoid; }
+  details.faq .body { display: block; }
+  section.doc.dim { display: block; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <button class="iconbtn menu-btn" id="menuBtn" aria-label="เปิด/ปิดสารบัญ" aria-controls="toc" aria-expanded="false">☰</button>
+  <div class="brand">📖 Inspire CLI Generator <small>คู่มือการใช้งาน</small></div>
+  <div class="search" role="search">
+    <span class="icon" aria-hidden="true">🔍</span>
+    <input id="q" type="search" placeholder="ค้นหาในคู่มือ… (กด / )" aria-label="ค้นหาในคู่มือ" autocomplete="off">
+    <span class="count" id="qcount" aria-live="polite"></span>
+  </div>
+  <button class="iconbtn" id="themeBtn" aria-label="สลับธีมสว่าง/มืด" title="สลับธีม">🌓</button>
+</header>
+
+<div class="layout">
+<nav class="toc" id="toc" aria-label="สารบัญ">
+  <div class="toc-title">สารบัญ</div>
+  <ol id="tocList"></ol>
+</nav>
+
+<main id="main">
+<div class="hero">
+  <h1>คู่มือการใช้งาน Inspire CLI Generator</h1>
+  <p>สร้างชุดคำสั่ง InspireCLI จาก <code style="background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3);color:#fff">config.yaml</code> แล้วรัน Quadient Inspire Designer แบบ batch หลาย output ได้ในครั้งเดียว ทั้งผ่านหน้าจอ GUI และแบบ CLI สำหรับตั้งเวลารันอัตโนมัติ</p>
+  <div class="chips"><span class="chip">เวอร์ชัน 1.17.1</span><span class="chip">Windows</span><span class="chip">GUI + CLI</span><span class="chip">อัปเดต 25 พ.ย. 2026</span></div>
+</div>
+
+<div class="quick">
+  <a href="#quickstart"><b>🚀 เริ่มใช้งานใน 5 นาที</b><span>ตั้งค่าครั้งแรกจนกด Generate ได้</span></a>
+  <a href="#read-wfd"><b>🔍 อ่านข้อมูลจาก .wfd</b><span>เลือกชื่อ input / param / output จาก dropdown</span></a>
+  <a href="#generate"><b>▶️ Generate และอ่าน log</b><span>รู้ว่าสำเร็จหรือพลาดตรงไหน</span></a>
+  <a href="#troubleshooting"><b>🛠️ แก้ปัญหาที่พบบ่อย</b><span>Cannot open file, exit code 2, secret.key…</span></a>
+</div>
+
+<!-- =============================================================== -->
+<section class="doc" id="overview" data-title="ภาพรวม">
+<h2><span class="num">1</span>ภาพรวม</h2>
+<p class="lead">โปรแกรมอ่าน <code>config.yaml</code> สร้างคำสั่ง InspireCLI หนึ่งบรรทัดต่อหนึ่ง output เขียนรวมเป็นไฟล์ batch แล้วสั่ง InspireCLI รันทั้งหมดในครั้งเดียว ไม่ต้องเปิด Inspire Designer แล้วรันทีละงาน</p>
+
+<div class="flow" aria-label="ลำดับการทำงาน">
+  <div class="node"><b>📝 config.yaml</b><span>Settings, Path, ICM, Inputs, Param Inputs, Outputs</span></div>
+  <div class="arrow" aria-hidden="true">→</div>
+  <div class="node"><b>🔍 Read from .wfd</b><span>(ไม่บังคับ) ดึงรายชื่อมาให้เลือก</span></div>
+  <div class="arrow" aria-hidden="true">→</div>
+  <div class="node"><b>▶️ Generate</b><span>สร้างคำสั่งต่อ output และไฟล์ batch</span></div>
+  <div class="arrow" aria-hidden="true">→</div>
+  <div class="node"><b>⚙️ InspireCLI</b><span>รันทุกงานด้วย -multiple ครั้งเดียว</span></div>
+  <div class="arrow" aria-hidden="true">→</div>
+  <div class="node"><b>🧰 External Tools</b><span>(ไม่บังคับ) รันคำสั่งต่อท้าย เช่น copy ไฟล์</span></div>
+</div>
+
+<div class="grid2">
+  <div class="card"><b>🖥️ โหมด GUI</b><p style="margin:.3em 0 0">เปิดหน้าต่าง แก้ค่า กด Generate และดู log แบบ real-time เหมาะกับการตั้งค่าใหม่และทดสอบ</p></div>
+  <div class="card"><b>⌨️ โหมด CLI / Batch</b><p style="margin:.3em 0 0">รันแบบไม่มีหน้าจอ เหมาะกับ Task Scheduler หรือเรียกจากสคริปต์อื่น ใช้ config.yaml ไฟล์เดียวกันและทำงานเหมือนกันทุกอย่าง</p></div>
+</div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="install" data-title="ติดตั้งและเปิดโปรแกรม">
+<h2><span class="num">2</span>ติดตั้งและเปิดโปรแกรม</h2>
+<div class="tabs" data-tabs>
+  <div role="tablist" aria-label="วิธีติดตั้ง">
+    <button role="tab" aria-selected="true" aria-controls="tab-exe" id="t-exe">ใช้ไฟล์ .exe (แนะนำ)</button>
+    <button role="tab" aria-selected="false" aria-controls="tab-py" id="t-py" tabindex="-1">รันจาก Python</button>
+  </div>
+  <div role="tabpanel" id="tab-exe" aria-labelledby="t-exe">
+    <p>ไม่ต้องติดตั้ง Python ใช้โฟลเดอร์ <code>dist\</code> ที่ได้จาก <code>build_exe.bat</code> หรือดาวน์โหลด <code>InspireCliGenerator-vX.Y.Z.zip</code> จากหน้า Releases ของ GitHub แล้วแตก zip</p>
+    <div class="code"><pre>dist\
+├── InspireCliGenerator.exe        ← ดับเบิลคลิกเพื่อเปิด GUI
+├── InspireCliGenerator-cli.exe    ← ใช้แบบ CLI / Task Scheduler
+├── _internal\                     ← ไฟล์ที่ exe ต้องใช้ (ห้ามลบ ต้องอยู่ข้าง exe)
+├── config\config.yaml             ← ไฟล์ตั้งค่า (+ secret.key)
+├── job-config\*.job
+└── manual\index.html              ← คู่มือนี้</pre></div>
+    <div class="callout warn"><p>ไฟล์ zip จาก GitHub มีแค่ <code>config\config.example.yaml</code> ให้ copy เป็น <code>config.yaml</code> แล้วตั้งค่าใน GUI หรือนำ <code>config.yaml</code> + <code>secret.key</code> ของเครื่องเดิมมาวาง</p></div>
+  </div>
+  <div role="tabpanel" id="tab-py" aria-labelledby="t-py" hidden>
+    <p>ต้องมี Python 3.9 ขึ้นไปจาก python.org (มี tkinter ติดมาแล้ว) จากนั้นติดตั้ง library ครั้งเดียว (รวม Qt สำหรับหน้าจอใหม่ ดู<a href="#gui-choice">เลือกหน้าจอ Tk หรือ Qt</a>):</p>
+    <div class="code"><pre>cd G:\python-projects\inspire-cli-generator\python
+pip install -r requirements.txt
+python main.py</pre></div>
+    <div class="callout warn"><p><code>run_gui.bat</code> จะเรียก exe ใน <code>dist\</code> ก่อนเสมอถ้ามีไฟล์อยู่ ระหว่างแก้โค้ดให้ใช้ <code>python main.py</code> ตรงๆ และหลังแก้เสร็จต้อง <code>build_exe.bat</code> ใหม่ทุกครั้ง</p></div>
+  </div>
+</div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="quickstart" data-title="เริ่มใช้งานใน 5 นาที">
+<h2><span class="num">3</span>เริ่มใช้งานใน 5 นาที</h2>
+<ol class="steps">
+  <li><b>เปิดโปรแกรม</b>โปรแกรมเปิด config ล่าสุดให้อัตโนมัติ ถ้าเป็นครั้งแรกให้กด <b>Open Config...</b> เลือก <code>config\config.yaml</code></li>
+  <li><b>ตั้งค่า Tools และ Settings</b>ระบุ <code>InspireCLI.exe</code> และ <b>.wfd template</b> (เช่น <code>vcs://Work/…/Statement.wfd</code>) ดู<a href="#settings">หัวข้อ 5</a></li>
+  <li><b>ตั้งค่า Path และ ICM</b>Input / Output / Job-config dir และข้อมูล ICM server</li>
+  <li><b>กด 🔍 Read from .wfd</b>โปรแกรมถาม InspireCLI ว่า workflow มี input / param / output อะไรบ้าง แล้วใส่ไว้ใน dropdown ให้เลือก</li>
+  <li><b>กำหนด Inputs, Param Inputs, Outputs</b>เลือกชื่อจาก dropdown ใส่ path ด้วยปุ่ม <b>…</b></li>
+  <li><b>กด ▶️ Generate Output</b>โปรแกรมบันทึก config ให้ก่อนแล้วจึงรัน ดูผลในช่อง log ด้านขวา ถ้าสำเร็จจะขึ้น <code>✓ Generation completed successfully!</code></li>
+</ol>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="screen" data-title="ส่วนประกอบของหน้าจอ">
+<h2><span class="num">4</span>ส่วนประกอบของหน้าจอ</h2>
+<p class="lead">ชี้หรือแตะที่ตัวเลขบนภาพเพื่อดูคำอธิบาย คลิกที่ภาพเพื่อขยาย</p>
+<figure class="shot" id="fig-overview"><div class="shot-frame"><img src="img/overview.png" width="1280" height="860" alt="หน้าจอหลัก: ฝั่งซ้าย Configuration 40% ฝั่งขวา Execution (log) 60% ลากแถบตรงกลางเพื่อปรับสัดส่วนได้ และสัดส่วนจะคงเดิมเมื่อย่อ/ขยายหน้าต่าง" loading="lazy"><button type="button" class="hs low" style="left:49.06%;top:2.09%" aria-label="1. Save Config: บันทึกค่าในฟอร์มลง config.yaml (เข้ารหัสรหัสผ่าน ICM/Database ให้อัตโนมัติ)">1<span class="tip" role="tooltip"><b>Save Config</b>บันทึกค่าในฟอร์มลง config.yaml (เข้ารหัสรหัสผ่าน ICM/Database ให้อัตโนมัติ)</span></button><button type="button" class="hs low" style="left:59.22%;top:2.09%" aria-label="2. New Config: สร้าง config ใหม่ คัดลอก Tools / Settings / Path / ICM / Database จากค่าในฟอร์ม ส่วนอื่นว่าง">2<span class="tip" role="tooltip"><b>New Config</b>สร้าง config ใหม่ คัดลอก Tools / Settings / Path / ICM / Database จากค่าในฟอร์ม ส่วนอื่นว่าง</span></button><button type="button" class="hs low" style="left:69.38%;top:2.09%" aria-label="3. Open Config...: เปิดไฟล์ config.yaml อื่น โปรแกรมจำไฟล์ล่าสุดไว้เปิดให้ครั้งหน้า">3<span class="tip" role="tooltip"><b>Open Config...</b>เปิดไฟล์ config.yaml อื่น โปรแกรมจำไฟล์ล่าสุดไว้เปิดให้ครั้งหน้า</span></button><button type="button" class="hs low right" style="left:80.47%;top:2.09%" aria-label="4. User Manual: เปิดคู่มือนี้ในเว็บเบราว์เซอร์">4<span class="tip" role="tooltip"><b>User Manual</b>เปิดคู่มือนี้ในเว็บเบราว์เซอร์</span></button><button type="button" class="hs low right" style="left:91.56%;top:2.09%" aria-label="5. About: เวอร์ชันโปรแกรม ผู้พัฒนา เครื่องมือที่ใช้พัฒนา และ Open source ที่ใช้">5<span class="tip" role="tooltip"><b>About</b>เวอร์ชันโปรแกรม ผู้พัฒนา เครื่องมือที่ใช้พัฒนา และ Open source ที่ใช้</span></button><button type="button" class="hs low" style="left:22.73%;top:2.09%" aria-label="6. ไฟล์ config ที่เปิดอยู่: ถ้า path ยาวจะย่อตรงกลางให้ เหลือชื่อไฟล์ให้เห็นเสมอ">6<span class="tip" role="tooltip"><b>ไฟล์ config ที่เปิดอยู่</b>ถ้า path ยาวจะย่อตรงกลางให้ เหลือชื่อไฟล์ให้เห็นเสมอ</span></button><button type="button" class="hs low left" style="left:13.20%;top:18.02%" aria-label="7. InspireCLI.exe: path ของ InspireCLI.exe ที่ใช้ทั้งตอน Read และ Generate">7<span class="tip" role="tooltip"><b>InspireCLI.exe</b>path ของ InspireCLI.exe ที่ใช้ทั้งตอน Read และ Generate</span></button><button type="button" class="hs low left" style="left:2.66%;top:23.60%" aria-label="8. หัวข้อพับ/ขยายได้: กดที่ชื่อหัวข้อ (▶/▼) เพื่อพับหรือขยาย โปรแกรมจำสถานะไว้ให้">8<span class="tip" role="tooltip"><b>หัวข้อพับ/ขยายได้</b>กดที่ชื่อหัวข้อ (▶/▼) เพื่อพับหรือขยาย โปรแกรมจำสถานะไว้ให้</span></button><button type="button" class="hs left" style="left:2.66%;top:45.23%" aria-label="9. Read from .wfd: อ่านรายชื่อ Cacher / Inputs / Param Inputs / Outputs จาก .wfd มาใส่ dropdown">9<span class="tip" role="tooltip"><b>Read from .wfd</b>อ่านรายชื่อ Cacher / Inputs / Param Inputs / Outputs จาก .wfd มาใส่ dropdown</span></button><button type="button" class="hs low" style="left:41.33%;top:11.51%" aria-label="10. Generate Output: บันทึก config แล้วสร้างคำสั่งและรัน InspireCLI">10<span class="tip" role="tooltip"><b>Generate Output</b>บันทึก config แล้วสร้างคำสั่งและรัน InspireCLI</span></button><button type="button" class="hs" style="left:69.57%;top:54.83%" aria-label="11. Log: แสดงความคืบหน้าแบบ real-time ทั้งของโปรแกรมและของ InspireCLI">11<span class="tip" role="tooltip"><b>Log</b>แสดงความคืบหน้าแบบ real-time ทั้งของโปรแกรมและของ InspireCLI</span></button><button type="button" class="hs" style="left:41.33%;top:94.19%" aria-label="12. Clear Logs: ล้างข้อความใน log (ไม่กระทบไฟล์ log ของ InspireCLI)">12<span class="tip" role="tooltip"><b>Clear Logs</b>ล้างข้อความใน log (ไม่กระทบไฟล์ log ของ InspireCLI)</span></button></div><figcaption>หน้าจอหลัก: ฝั่งซ้าย Configuration 40% ฝั่งขวา Execution (log) 60% ลากแถบตรงกลางเพื่อปรับสัดส่วนได้ และสัดส่วนจะคงเดิมเมื่อย่อ/ขยายหน้าต่าง <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>Save Config</b><span>บันทึกค่าในฟอร์มลง config.yaml (เข้ารหัสรหัสผ่าน ICM/Database ให้อัตโนมัติ)</span></div></li><li><span class="n">2</span><div><b>New Config</b><span>สร้าง config ใหม่ คัดลอก Tools / Settings / Path / ICM / Database จากค่าในฟอร์ม ส่วนอื่นว่าง</span></div></li><li><span class="n">3</span><div><b>Open Config...</b><span>เปิดไฟล์ config.yaml อื่น โปรแกรมจำไฟล์ล่าสุดไว้เปิดให้ครั้งหน้า</span></div></li><li><span class="n">4</span><div><b>User Manual</b><span>เปิดคู่มือนี้ในเว็บเบราว์เซอร์</span></div></li><li><span class="n">5</span><div><b>About</b><span>เวอร์ชันโปรแกรม ผู้พัฒนา เครื่องมือที่ใช้พัฒนา และ Open source ที่ใช้</span></div></li><li><span class="n">6</span><div><b>ไฟล์ config ที่เปิดอยู่</b><span>ถ้า path ยาวจะย่อตรงกลางให้ เหลือชื่อไฟล์ให้เห็นเสมอ</span></div></li><li><span class="n">7</span><div><b>InspireCLI.exe</b><span>path ของ InspireCLI.exe ที่ใช้ทั้งตอน Read และ Generate</span></div></li><li><span class="n">8</span><div><b>หัวข้อพับ/ขยายได้</b><span>กดที่ชื่อหัวข้อ (▶/▼) เพื่อพับหรือขยาย โปรแกรมจำสถานะไว้ให้</span></div></li><li><span class="n">9</span><div><b>Read from .wfd</b><span>อ่านรายชื่อ Cacher / Inputs / Param Inputs / Outputs จาก .wfd มาใส่ dropdown</span></div></li><li><span class="n">10</span><div><b>Generate Output</b><span>บันทึก config แล้วสร้างคำสั่งและรัน InspireCLI</span></div></li><li><span class="n">11</span><div><b>Log</b><span>แสดงความคืบหน้าแบบ real-time ทั้งของโปรแกรมและของ InspireCLI</span></div></li><li><span class="n">12</span><div><b>Clear Logs</b><span>ล้างข้อความใน log (ไม่กระทบไฟล์ log ของ InspireCLI)</span></div></li></ol></figure>
+<h3 id="toolbar">แถบปุ่มด้านบน</h3>
+<figure class="shot" id="fig-header"><div class="shot-frame"><img src="img/header.png" width="664" height="49" alt="ปุ่มด้านบนขวา" loading="lazy"><button type="button" class="hs low left" style="left:2.26%;top:26.53%" aria-label="1. Save Config: บันทึกฟอร์มลง config.yaml">1<span class="tip" role="tooltip"><b>Save Config</b>บันทึกฟอร์มลง config.yaml</span></button><button type="button" class="hs low left" style="left:21.84%;top:26.53%" aria-label="2. New Config: สร้าง config ใหม่จากค่าเครื่อง/เซิร์ฟเวอร์ในฟอร์ม (ดูหัวข้อ New Config)">2<span class="tip" role="tooltip"><b>New Config</b>สร้าง config ใหม่จากค่าเครื่อง/เซิร์ฟเวอร์ในฟอร์ม (ดูหัวข้อ New Config)</span></button><button type="button" class="hs low" style="left:41.42%;top:26.53%" aria-label="3. Open Config...: เปิด config.yaml ไฟล์อื่น">3<span class="tip" role="tooltip"><b>Open Config...</b>เปิด config.yaml ไฟล์อื่น</span></button><button type="button" class="hs low" style="left:62.80%;top:26.53%" aria-label="4. User Manual: เปิดคู่มือนี้">4<span class="tip" role="tooltip"><b>User Manual</b>เปิดคู่มือนี้</span></button><button type="button" class="hs low right" style="left:84.19%;top:26.53%" aria-label="5. About: ข้อมูลและเวอร์ชันของโปรแกรม (เวอร์ชันแสดงที่แถบชื่อหน้าต่างด้วย)">5<span class="tip" role="tooltip"><b>About</b>ข้อมูลและเวอร์ชันของโปรแกรม (เวอร์ชันแสดงที่แถบชื่อหน้าต่างด้วย)</span></button></div><figcaption>ปุ่มด้านบนขวา <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>Save Config</b><span>บันทึกฟอร์มลง config.yaml</span></div></li><li><span class="n">2</span><div><b>New Config</b><span>สร้าง config ใหม่จากค่าเครื่อง/เซิร์ฟเวอร์ในฟอร์ม (ดูหัวข้อ New Config)</span></div></li><li><span class="n">3</span><div><b>Open Config...</b><span>เปิด config.yaml ไฟล์อื่น</span></div></li><li><span class="n">4</span><div><b>User Manual</b><span>เปิดคู่มือนี้</span></div></li><li><span class="n">5</span><div><b>About</b><span>ข้อมูลและเวอร์ชันของโปรแกรม (เวอร์ชันแสดงที่แถบชื่อหน้าต่างด้วย)</span></div></li></ol></figure>
+<h3 id="new-config">New Config — สร้าง config ใหม่สำหรับงานอื่น</h3>
+<p>ใช้เมื่อจะตั้งค่างาน (workflow) ใหม่บนเครื่อง/เซิร์ฟเวอร์เดิม ไม่ต้องกรอกค่าพื้นฐานซ้ำ</p>
+<ol class="steps">
+  <li><b>กด New Config</b>เลือกตำแหน่งและชื่อไฟล์ใหม่ (ค่าเริ่มต้น <code>config_new.yaml</code> ในโฟลเดอร์เดียวกับ config ปัจจุบัน) ห้ามเป็นไฟล์ที่เปิดอยู่</li>
+  <li><b>โปรแกรมบันทึกไฟล์ใหม่ทันทีและสลับไปใช้ไฟล์นั้น</b>ไฟล์เดิมไม่ถูกแก้ไข</li>
+  <li><b>กรอกส่วนที่ว่าง</b>แล้วกด Read from .wfd / Save Config ตามปกติ</li>
+</ol>
+<div class="table-wrap"><table>
+<thead><tr><th>คัดลอกจากค่าในฟอร์มตอนนี้</th><th>เริ่มต้นว่าง</th></tr></thead>
+<tbody><tr><td>Tools, Settings (รวม .wfd template), Path, ICM, Database</td><td>Cacher, Inputs, Param Inputs, Outputs, External Tools (ปิดไว้)</td></tr></tbody>
+</table></div>
+<ul>
+  <li>คัดลอก<b>ค่าที่เห็นในฟอร์ม</b> รวมค่าที่แก้แต่ยังไม่ได้ Save ด้วย</li>
+  <li>รหัสผ่านถูกเข้ารหัสใหม่ด้วย <code>secret.key</code> ในโฟลเดอร์ของไฟล์ใหม่ (สร้างให้ถ้ายังไม่มี)</li>
+  <li>ปุ่ม Reload เดิมถูกแทนด้วยปุ่มนี้ ถ้าต้องการโหลดค่าจากไฟล์ใหม่ให้ใช้ Open Config... เลือกไฟล์เดิม</li>
+</ul>
+<div class="callout tip"><p>ถ้า path ของ config ยาวเกินพื้นที่ โปรแกรมจะย่อตรงกลางเป็น <code>G:/python-projects/inspire_…/config/config.yaml</code> ปุ่มทั้งหมดจึงแสดงครบเสมอ</p></div>
+<h3 id="gui-choice">เลือกหน้าจอ Tk (เดิม) หรือ Qt (ใหม่)</h3>
+<p>โปรแกรมมีหน้าจอ 2 แบบให้เลือก ทั้งสองแบบมีช่อง ปุ่ม และการทำงานเหมือนกัน และใช้ <code>config.yaml</code> ไฟล์เดียวกัน ต่างกันแค่วิธีวาดหน้าจอ เลือกได้ด้วยค่า <code>"gui"</code> ในไฟล์ <code>app_state.json</code></p>
+<div class="table-wrap"><table>
+<thead><tr><th>ค่า <code>"gui"</code></th><th>หน้าจอ</th><th>เหมาะกับ</th></tr></thead>
+<tbody>
+<tr><td><code>"tk"</code> (ค่าเริ่มต้น)</td><td>หน้าจอเดิม (CustomTkinter) ภาพในคู่มือนี้เป็นหน้าจอนี้</td><td>ใช้งานแบบที่คุ้นเคย</td></tr>
+<tr><td><code>"qt"</code></td><td>หน้าจอใหม่ (Qt) ช่องและปุ่มชุดเดียวกัน อยู่ตำแหน่งเดียวกัน หน้าตาต่างกันเล็กน้อย</td><td>ต้องการให้เลื่อนและวาดหน้าจอได้ลื่นขึ้น และลากหน้าต่างไปจอที่ตั้ง Scale ต่างกันโดยหน้าต่างไม่จาง</td></tr>
+</tbody></table></div>
+<ol class="steps">
+  <li><b>ปิดโปรแกรม</b>ค่านี้อ่านตอนเปิดโปรแกรมเท่านั้น</li>
+  <li><b>เปิดไฟล์ app_state.json ด้วย Notepad</b>ไฟล์อยู่ในโฟลเดอร์ที่เปิดโปรแกรม: ดับเบิลคลิก exe = <code>dist\app_state.json</code> ข้าง <code>InspireCliGenerator.exe</code> ส่วน <code>run_gui.bat</code> หรือ <code>python main.py</code> = โฟลเดอร์โปรเจกต์ โปรแกรมสร้างบรรทัด <code>"gui": "tk"</code> ไว้ให้ตั้งแต่เปิดครั้งแรก</li>
+  <li><b>แก้ <code>"tk"</code> เป็น <code>"qt"</code> แล้วบันทึก</b>ห้ามลบเครื่องหมาย <code>"</code> หรือ <code>,</code></li>
+  <li><b>เปิดโปรแกรมใหม่</b>จะได้หน้าจอที่เลือก ถ้าจะกลับไปหน้าจอเดิมให้แก้เป็น <code>"tk"</code></li>
+</ol>
+<div class="code"><pre>{
+  "gui": "qt",
+  "last_config_path": "D:\\InspireCliGenerator\\config\\config.yaml",
+  "expanded_sections": { ... }
+}</pre></div>
+<ul>
+  <li>ค่าอื่นที่ไม่ใช่ <code>"tk"</code> / <code>"qt"</code> (เช่นสะกดผิด) จะเปิดหน้าจอ Tk และโปรแกรมไม่แก้ค่าที่ตั้งไว้เอง</li>
+  <li>config ล่าสุดและหัวข้อที่พับไว้ใช้ร่วมกันทั้งสองหน้าจอ สลับไปมาแล้วไม่ต้องตั้งใหม่</li>
+  <li>ลองหน้าจอ Qt ครั้งเดียวโดยไม่แก้ไฟล์: <code>InspireCliGenerator.exe --qt</code> หรือ <code>python main.py --qt</code> (หรือดับเบิลคลิก <code>run_gui_qt.bat</code>) และ <code>--tk</code> เปิดหน้าจอเดิม</li>
+  <li>รันจาก Python แล้วเลือก <code>"qt"</code> แต่ยังไม่ได้ติดตั้ง Qt จะเปิดหน้าจอ Tk แทน ให้รัน <code>pip install -r requirements.txt</code> ใหม่ (ไฟล์ .exe มีทั้งสองหน้าจออยู่แล้ว)</li>
+</ul>
+<div class="callout warn"><p>ถ้าแก้แล้วไฟล์ผิดรูปแบบ (เช่นลบ <code>,</code> หรือ <code>"</code> หายไป) โปรแกรมจะเปิดหน้าจอ Tk ไม่จำ config ล่าสุด และอาจเขียน app_state.json ใหม่ทับ ให้ตรวจไฟล์อีกครั้งแล้วแก้ใหม่</p></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="settings" data-title="Tools, Settings และ Path">
+<h2><span class="num">5</span>Tools, Settings และ Path</h2>
+<figure class="shot" id="fig-settings"><div class="shot-frame"><img src="img/settings.png" width="482" height="512" alt="Tools อยู่บนสุดเสมอ ส่วน Settings และ Path พับ/ขยายได้" loading="lazy"><button type="button" class="hs low" style="left:31.95%;top:10.35%" aria-label="1. InspireCLI.exe: path เต็มของ InspireCLI.exe เวอร์ชันที่เปิด workflow ได้">1<span class="tip" role="tooltip"><b>InspireCLI.exe</b>path เต็มของ InspireCLI.exe เวอร์ชันที่เปิด workflow ได้</span></button><button type="button" class="hs low right" style="left:89.83%;top:10.35%" aria-label="2. ปุ่ม ...: เปิดหน้าต่างเลือกไฟล์/โฟลเดอร์แทนการพิมพ์ (มีทุกช่อง path)">2<span class="tip" role="tooltip"><b>ปุ่ม ...</b>เปิดหน้าต่างเลือกไฟล์/โฟลเดอร์แทนการพิมพ์ (มีทุกช่อง path)</span></button><button type="button" class="hs low" style="left:41.08%;top:27.15%" aria-label="3. Enable InspireCLI generation: เอาติ๊กออกถ้าต้องการรันแค่ External Tools">3<span class="tip" role="tooltip"><b>Enable InspireCLI generation</b>เอาติ๊กออกถ้าต้องการรันแค่ External Tools</span></button><button type="button" class="hs" style="left:41.08%;top:33.79%" aria-label="4. Inspire log dir: โฟลเดอร์เก็บ log ของ InspireCLI (inspire-YYYYMMDD.log)">4<span class="tip" role="tooltip"><b>Inspire log dir</b>โฟลเดอร์เก็บ log ของ InspireCLI (inspire-YYYYMMDD.log)</span></button><button type="button" class="hs" style="left:41.08%;top:40.82%" aria-label="5. Batch file path: ไฟล์คำสั่ง -multiple ที่โปรแกรมเขียนให้ InspireCLI อ่าน">5<span class="tip" role="tooltip"><b>Batch file path</b>ไฟล์คำสั่ง -multiple ที่โปรแกรมเขียนให้ InspireCLI อ่าน</span></button><button type="button" class="hs" style="left:41.08%;top:47.85%" aria-label="6. Temp dir: โฟลเดอร์ทำงานชั่วคราวของ InspireCLI (-tempdir)">6<span class="tip" role="tooltip"><b>Temp dir</b>โฟลเดอร์ทำงานชั่วคราวของ InspireCLI (-tempdir)</span></button><button type="button" class="hs" style="left:41.08%;top:54.88%" aria-label="7. .wfd template: workflow ที่จะรัน ใส่ได้ทั้ง path ไฟล์และ vcs://... ของ ICM">7<span class="tip" role="tooltip"><b>.wfd template</b>workflow ที่จะรัน ใส่ได้ทั้ง path ไฟล์และ vcs://... ของ ICM</span></button><button type="button" class="hs" style="left:34.02%;top:71.29%" aria-label="8. Input dir: โฟลเดอร์ข้อมูลเข้า อ้างถึงได้ด้วย ${path.input}">8<span class="tip" role="tooltip"><b>Input dir</b>โฟลเดอร์ข้อมูลเข้า อ้างถึงได้ด้วย ${path.input}</span></button><button type="button" class="hs" style="left:34.02%;top:78.71%" aria-label="9. Read sub folders: ติ๊กเพื่อวนประมวลผลทุกโฟลเดอร์ย่อยระดับแรกใต้ Input dir">9<span class="tip" role="tooltip"><b>Read sub folders</b>ติ๊กเพื่อวนประมวลผลทุกโฟลเดอร์ย่อยระดับแรกใต้ Input dir</span></button><button type="button" class="hs" style="left:34.02%;top:85.35%" aria-label="10. Output dir: โฟลเดอร์ผลลัพธ์ อ้างถึงได้ด้วย ${path.output}">10<span class="tip" role="tooltip"><b>Output dir</b>โฟลเดอร์ผลลัพธ์ อ้างถึงได้ด้วย ${path.output}</span></button><button type="button" class="hs" style="left:34.02%;top:92.38%" aria-label="11. Job-config dir: โฟลเดอร์ไฟล์ .job อ้างถึงได้ด้วย ${path.jobConfig}">11<span class="tip" role="tooltip"><b>Job-config dir</b>โฟลเดอร์ไฟล์ .job อ้างถึงได้ด้วย ${path.jobConfig}</span></button></div><figcaption>Tools อยู่บนสุดเสมอ ส่วน Settings และ Path พับ/ขยายได้ <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>InspireCLI.exe</b><span>path เต็มของ InspireCLI.exe เวอร์ชันที่เปิด workflow ได้</span></div></li><li><span class="n">2</span><div><b>ปุ่ม ...</b><span>เปิดหน้าต่างเลือกไฟล์/โฟลเดอร์แทนการพิมพ์ (มีทุกช่อง path)</span></div></li><li><span class="n">3</span><div><b>Enable InspireCLI generation</b><span>เอาติ๊กออกถ้าต้องการรันแค่ External Tools</span></div></li><li><span class="n">4</span><div><b>Inspire log dir</b><span>โฟลเดอร์เก็บ log ของ InspireCLI (inspire-YYYYMMDD.log)</span></div></li><li><span class="n">5</span><div><b>Batch file path</b><span>ไฟล์คำสั่ง -multiple ที่โปรแกรมเขียนให้ InspireCLI อ่าน</span></div></li><li><span class="n">6</span><div><b>Temp dir</b><span>โฟลเดอร์ทำงานชั่วคราวของ InspireCLI (-tempdir)</span></div></li><li><span class="n">7</span><div><b>.wfd template</b><span>workflow ที่จะรัน ใส่ได้ทั้ง path ไฟล์และ vcs://... ของ ICM</span></div></li><li><span class="n">8</span><div><b>Input dir</b><span>โฟลเดอร์ข้อมูลเข้า อ้างถึงได้ด้วย ${path.input}</span></div></li><li><span class="n">9</span><div><b>Read sub folders</b><span>ติ๊กเพื่อวนประมวลผลทุกโฟลเดอร์ย่อยระดับแรกใต้ Input dir</span></div></li><li><span class="n">10</span><div><b>Output dir</b><span>โฟลเดอร์ผลลัพธ์ อ้างถึงได้ด้วย ${path.output}</span></div></li><li><span class="n">11</span><div><b>Job-config dir</b><span>โฟลเดอร์ไฟล์ .job อ้างถึงได้ด้วย ${path.jobConfig}</span></div></li></ol></figure>
+<div class="table-wrap"><table>
+<thead><tr><th>ช่อง</th><th>key ใน config.yaml</th><th>คำอธิบาย</th></tr></thead>
+<tbody>
+<tr><td>Engine</td><td><code>app.defaultProcessType</code></td><td><code>InspireCLI</code> (ค่าเริ่มต้น รันบนเครื่องนี้) หรือ <code>InspirePSCLI</code> (ส่งงานไป Inspire Production Server) ดู<a href="#pscli">หัวข้อ 16</a></td></tr>
+<tr><td>InspireCLI.exe</td><td><code>tools.inspireCLI</code></td><td>ต้องเป็นเวอร์ชันที่เปิด workflow ได้ ถ้าไม่แน่ใจให้ลองคำสั่งเดียวกันใน cmd</td></tr>
+<tr><td>Enable InspireCLI generation</td><td><code>settings.enabled</code></td><td>เอาติ๊กออกเมื่ออยากรันแค่ External Tools</td></tr>
+<tr><td>InspirePSCLI.exe</td><td><code>tools.inspirePSCLI</code></td><td>ใช้เมื่อ Engine เป็น InspirePSCLI อยู่โฟลเดอร์เดียวกับ InspireCLI.exe ปุ่ม <b>…</b> แสดงเฉพาะไฟล์ชื่อนี้ กันเลือกสลับกัน</td></tr>
+<tr><td>Inspire log dir</td><td><code>settings.inspireLog</code></td><td>InspireCLI เขียน <code>inspire-YYYYMMDD.log</code> ไว้ที่นี่ (ใช้ตรวจปัญหาได้ละเอียดที่สุด) และโปรแกรมเก็บ log ทั้งหมดที่เห็นในช่อง log เป็น <code>generate_YYYYMMDD_HHMMSS.log</code> หนึ่งไฟล์ต่อการกด Generate (รหัสผ่านถูกแทนด้วย <code>********</code>)</td></tr>
+<tr><td>Batch file path</td><td><code>settings.commandLine</code></td><td>ไฟล์คำสั่ง <code>-multiple</code> เขียนใหม่ทุกครั้ง ถูกลบเมื่อรันสำเร็จ ถ้ารันไม่สำเร็จจะเก็บไว้ดู เว้นแต่มีรหัสผ่านอยู่ข้างในจะถูกลบเสมอ</td></tr>
+<tr><td>Temp dir</td><td><code>settings.temp</code></td><td>โฟลเดอร์ทำงานชั่วคราว (<code>-tempdir</code>)</td></tr>
+<tr><td>.wfd template</td><td><code>settings.template</code></td><td>path ไฟล์ หรือ <code>vcs://...</code> บน ICM</td></tr>
+<tr><td>Input / Output dir</td><td><code>path.input</code> / <code>path.output</code></td><td>อ้างถึงที่อื่นด้วย <code>${path.input}</code> / <code>${path.output}</code></td></tr>
+<tr><td>Read sub folders</td><td><code>path.readSubFolders</code></td><td>ดู<a href="#subfolders">หัวข้อ 11</a></td></tr>
+<tr><td>Job-config dir</td><td><code>path.jobConfig</code></td><td>โฟลเดอร์ที่เก็บไฟล์ <code>.job</code> (ไม่ใช่โฟลเดอร์ <code>config</code>)</td></tr>
+</tbody></table></div>
+<div class="callout warn"><p><b>Job-config dir</b> ต้องชี้ไปที่โฟลเดอร์ที่มีไฟล์ <code>.job</code> จริง เช่น <code>…\dist\job-config</code> ถ้าชี้ผิดไปที่ <code>…\dist\config</code> ปุ่ม <b>…</b> ของ Outputs จะเปิดโฟลเดอร์ที่ไม่มีไฟล์ .job และค่าที่เลือกจะกลายเป็น path เต็มแทน <code>${path.jobConfig}/…</code></p></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="icm" data-title="ICM, Database และการเข้ารหัสรหัสผ่าน">
+<h2><span class="num">6</span>ICM, Database และการเข้ารหัสรหัสผ่าน</h2>
+<figure class="shot" id="fig-icm"><div class="shot-frame"><img src="img/icm.png" width="482" height="546" alt="ช่องรหัสผ่านแสดงเป็น * เสมอ" loading="lazy"><button type="button" class="hs low" style="left:34.02%;top:11.90%" aria-label="1. Use ICM: เอาติ๊กออกเมื่อ workflow ไม่ได้อยู่บน ICM จะไม่ส่ง flag -icm... เลย">1<span class="tip" role="tooltip"><b>Use ICM</b>เอาติ๊กออกเมื่อ workflow ไม่ได้อยู่บน ICM จะไม่ส่ง flag -icm... เลย</span></button><button type="button" class="hs low" style="left:34.02%;top:18.13%" aria-label="2. Server: ชื่อหรือ IP ของ ICM server">2<span class="tip" role="tooltip"><b>Server</b>ชื่อหรือ IP ของ ICM server</span></button><button type="button" class="hs low" style="left:34.02%;top:24.73%" aria-label="3. User: ผู้ใช้ ICM">3<span class="tip" role="tooltip"><b>User</b>ผู้ใช้ ICM</span></button><button type="button" class="hs" style="left:34.02%;top:31.32%" aria-label="4. Password: รหัสผ่าน ICM (เก็บในไฟล์แบบเข้ารหัส ENC:...)">4<span class="tip" role="tooltip"><b>Password</b>รหัสผ่าน ICM (เก็บในไฟล์แบบเข้ารหัส ENC:...)</span></button><button type="button" class="hs" style="left:34.02%;top:37.91%" aria-label="5. Approval state: เช่น DEV / PROD ใส่ใน path เป็น S:&lt;state&gt; เว้นว่าง = ทุก state">5<span class="tip" role="tooltip"><b>Approval state</b>เช่น DEV / PROD ใส่ใน path เป็น S:&lt;state&gt; เว้นว่าง = ทุก state</span></button><button type="button" class="hs" style="left:34.02%;top:44.51%" aria-label="6. Preferred branches: เช่น Develop ใส่ใน path เป็น B:&lt;branch&gt; (หรือ FBNI: เมื่อติ๊ก Strict)">6<span class="tip" role="tooltip"><b>Preferred branches</b>เช่น Develop ใส่ใน path เป็น B:&lt;branch&gt; (หรือ FBNI: เมื่อติ๊ก Strict)</span></button><button type="button" class="hs" style="left:34.02%;top:51.47%" aria-label="7. Strict branch (FBNI): ติ๊ก = ใช้ FBNI:&lt;branch&gt; ไม่ถอยไป Main ถ้าไม่มีไฟล์ใน branch จะ error (แนะนำเมื่อมี External Workflows)">7<span class="tip" role="tooltip"><b>Strict branch (FBNI)</b>ติ๊ก = ใช้ FBNI:&lt;branch&gt; ไม่ถอยไป Main ถ้าไม่มีไฟล์ใน branch จะ error (แนะนำเมื่อมี External Workflows)</span></button><button type="button" class="hs" style="left:34.02%;top:66.48%" aria-label="8. Database: เก็บไว้ให้เครื่องมืออื่นที่ใช้ config ร่วมกัน (โปรแกรมนี้ยังไม่ได้ใช้)">8<span class="tip" role="tooltip"><b>Database</b>เก็บไว้ให้เครื่องมืออื่นที่ใช้ config ร่วมกัน (โปรแกรมนี้ยังไม่ได้ใช้)</span></button><button type="button" class="hs" style="left:34.02%;top:92.86%" aria-label="9. DB Password: เข้ารหัสอัตโนมัติเหมือนรหัสผ่าน ICM">9<span class="tip" role="tooltip"><b>DB Password</b>เข้ารหัสอัตโนมัติเหมือนรหัสผ่าน ICM</span></button></div><figcaption>ช่องรหัสผ่านแสดงเป็น * เสมอ <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>Use ICM</b><span>เอาติ๊กออกเมื่อ workflow ไม่ได้อยู่บน ICM จะไม่ส่ง flag -icm... เลย</span></div></li><li><span class="n">2</span><div><b>Server</b><span>ชื่อหรือ IP ของ ICM server</span></div></li><li><span class="n">3</span><div><b>User</b><span>ผู้ใช้ ICM</span></div></li><li><span class="n">4</span><div><b>Password</b><span>รหัสผ่าน ICM (เก็บในไฟล์แบบเข้ารหัส ENC:...)</span></div></li><li><span class="n">5</span><div><b>Approval state</b><span>เช่น DEV / PROD ใส่ใน path เป็น S:&lt;state&gt; เว้นว่าง = ทุก state</span></div></li><li><span class="n">6</span><div><b>Preferred branches</b><span>เช่น Develop ใส่ใน path เป็น B:&lt;branch&gt; (หรือ FBNI: เมื่อติ๊ก Strict)</span></div></li><li><span class="n">7</span><div><b>Strict branch (FBNI)</b><span>ติ๊ก = ใช้ FBNI:&lt;branch&gt; ไม่ถอยไป Main ถ้าไม่มีไฟล์ใน branch จะ error (แนะนำเมื่อมี External Workflows)</span></div></li><li><span class="n">8</span><div><b>Database</b><span>เก็บไว้ให้เครื่องมืออื่นที่ใช้ config ร่วมกัน (โปรแกรมนี้ยังไม่ได้ใช้)</span></div></li><li><span class="n">9</span><div><b>DB Password</b><span>เข้ารหัสอัตโนมัติเหมือนรหัสผ่าน ICM</span></div></li></ol></figure>
+<h3>Use ICM</h3>
+<p>ติ๊กไว้ (ค่าเริ่มต้น) โปรแกรมจะส่ง <code>-icmaddress</code>, <code>-icmuser</code>, <code>-icmpassword</code> ให้ InspireCLI ถ้าเอาติ๊กออกจะไม่ส่ง flag <code>-icm…</code> เลย ใช้กับ workflow ที่อยู่บนเครื่องโดยไม่ผ่าน ICM</p>
+<p><b>Preferred branches</b> และ <b>Approval state</b> ใส่ได้หลายค่าคั่นด้วย <code>,</code> และเว้นว่างได้ เมื่อมีค่า โปรแกรมจะใส่ลงใน path ของ <b>.wfd template</b> ต่อจาก <code>vcs:</code> ให้อัตโนมัติ ตามคู่มือ Inspire Designer หัวข้อ 14.3.13 Paths to Files in ICM</p>
+<div class="table-wrap"><table>
+<thead><tr><th>ตั้งค่าในส่วน ICM</th><th>.wfd ที่ InspireCLI เปิดจริง</th></tr></thead>
+<tbody>
+<tr><td>Develop / DEV</td><td><code>vcs:B:Develop:S:DEV//Work/…/Statement.wfd</code></td></tr>
+<tr><td>Develop, Main / Verified, Default</td><td><code>vcs:B:Develop:B:Main:S:Verified:S:Default//Work/…</code></td></tr>
+<tr><td>Main / (ว่าง)</td><td>ไม่เปลี่ยน path (Main เป็นค่าเริ่มต้นอยู่แล้ว)</td></tr>
+<tr><td>Develop / DEV + ☑ Strict branch (FBNI)</td><td><code>vcs:FBNI:Develop:S:DEV//Work/…/Statement.wfd</code></td></tr>
+</tbody></table></div>
+<ul>
+  <li><b>Strict branch (FBNI)</b>: ใช้ <code>FBNI:</code> แทน <code>B:</code> — ไม่มีไฟล์ใน branch แล้ว <b>error</b> แทนการแอบใช้ Main ทดสอบบน InspireCLI R17 SP5 แล้ว: External Workflow ที่ใช้ <code>B:Develop</code> ได้ version ไม่ตรงกับ Develop (ข้อความ 7880 <code>is different</code>) ส่วน <code>FBNI:Develop</code> ได้ตรง จึง<b>แนะนำให้ติ๊กเมื่อใช้ External Workflows</b></li>
+  <li><b>B:</b> ถ้าไฟล์ไม่มีใน branch ที่ระบุ จะใช้ Main แทน · <b>S:</b> เปิด version ล่าสุดที่อยู่ใน state นั้น ถ้าไม่มีจะ error เว้นแต่เพิ่ม <code>Default</code></li>
+  <li>ถ้า path ที่กรอกมี parameter อยู่แล้ว เช่น <code>vcs:v:30:…</code> หรือ <code>vcs:FBNI:Develop//…</code> โปรแกรมจะไม่แก้ path นั้น</li>
+  <li>log ตอน Generate / Read จะแสดง <code>ICM: .wfd opened as vcs:B:…</code> ให้ตรวจ</li>
+</ul>
+<div class="callout info"><p>ทำไมต้องใส่ใน path: เมื่อรันแบบ batch (<code>-multiple</code>) InspireCLI ไม่ใช้ <code>-icmpreferredbranches</code> / <code>-icmapprovalstates</code> ที่ส่งไว้ในคำสั่งหลักกับไฟล์ .wfd ในแต่ละบรรทัด จึงไปเปิด version ล่าสุดของ Main แทน โปรแกรมจึงเลิกส่ง 2 flag นี้แล้ว และใส่ค่าลงใน path แทน</p></div>
+<div class="callout info"><p>ช่องที่เว้นว่างจะไม่ถูกใส่ใน path เลย: ไม่ระบุ branch = ไม่มี <code>B:</code>, ไม่ระบุ approval state = ไม่มี <code>S:</code> (ถ้าเว้นว่างทั้งคู่ path จะเหมือนที่กรอกไว้ทุกตัวอักษร)</p></div>
+<h3 id="encryption">การเข้ารหัสรหัสผ่าน (secret.key)</h3>
+<ol class="steps">
+  <li><b>กด Save Config ครั้งแรก</b>ถ้ายังไม่มี <code>secret.key</code> ข้าง <code>config.yaml</code> โปรแกรมสร้าง key (AES-256) ให้อัตโนมัติ</li>
+  <li><b>รหัสผ่านถูกเก็บแบบเข้ารหัส</b><code>icm.password</code> และ <code>database.password</code> ในไฟล์จะขึ้นต้นด้วย <code>ENC2:</code> (AES-GCM) แต่ในฟอร์มยังแก้ไขได้ตามปกติ ค่าแบบเก่า <code>ENC:</code> ยังอ่านได้ และจะถูกบันทึกใหม่เป็น <code>ENC2:</code> เมื่อกด Save Config ครั้งถัดไป</li>
+  <li><b>ตอน Generate ถอดรหัสให้เอง</b>ไม่ต้องตั้งค่าอะไรเพิ่ม รวมถึงตอนรันแบบ CLI</li>
+</ol>
+<div class="callout danger"><p><b>ห้ามทำ secret.key หาย และห้าม commit เข้า git</b> ถ้า key หายจะถอดรหัสค่า <code>ENC2:</code> / <code>ENC:</code> เดิมไม่ได้ ต้องกรอกรหัสผ่านใหม่</p><p>เวลาส่ง config ให้คนอื่น ส่ง <code>config.yaml</code> กับ <code>secret.key</code> แยกช่องทางกัน</p></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="read-wfd" data-title="อ่านข้อมูลจาก .wfd">
+<h2><span class="num">7</span>อ่านข้อมูลจาก .wfd (🔍 Read from .wfd)</h2>
+<p class="lead">ปุ่มเดียวอ่านได้ทั้ง Cacher, Inputs, External Workflows, Param Inputs และ Outputs โดยเรียก <code>InspireCLI.exe [-icm…] "&lt;.wfd&gt;" -h</code> ด้วยค่าในฟอร์มตอนนั้น ไม่ต้อง Save ก่อน</p>
+<figure class="shot" id="fig-read"><div class="shot-frame"><img src="img/read.png" width="482" height="371" alt="หลังกด Read ช่องชื่อ input มีรายการจาก workflow ให้เลือก" loading="lazy"><button type="button" class="hs low left" style="left:3.94%;top:3.50%" aria-label="1. Read from .wfd: เรียก InspireCLI -h ครั้งเดียว ได้ข้อมูลทั้ง 4 ส่วน">1<span class="tip" role="tooltip"><b>Read from .wfd</b>เรียก InspireCLI -h ครั้งเดียว ได้ข้อมูลทั้ง 4 ส่วน</span></button><button type="button" class="hs low" style="left:40.87%;top:3.50%" aria-label="2. สถานะ: จำนวนที่อ่านได้ หรือ ✗ ถ้าอ่านไม่สำเร็จ (ดูรายละเอียดใน log)">2<span class="tip" role="tooltip"><b>สถานะ</b>จำนวนที่อ่านได้ หรือ ✗ ถ้าอ่านไม่สำเร็จ (ดูรายละเอียดใน log)</span></button><button type="button" class="hs left" style="left:3.94%;top:38.01%" aria-label="3. ชื่อ input: dropdown ชื่อ -dif ของ workflow (ตัด -dif ออกแล้ว) ยังพิมพ์เองได้">3<span class="tip" role="tooltip"><b>ชื่อ input</b>dropdown ชื่อ -dif ของ workflow (ตัด -dif ออกแล้ว) ยังพิมพ์เองได้</span></button><button type="button" class="hs" style="left:36.31%;top:38.01%" aria-label="4. path: ไฟล์ข้อมูล/สคริปต์ ใช้ ${...} ได้">4<span class="tip" role="tooltip"><b>path</b>ไฟล์ข้อมูล/สคริปต์ ใช้ ${...} ได้</span></button><button type="button" class="hs right" style="left:84.44%;top:38.01%" aria-label="5. ปุ่ม ...: เลือกไฟล์ (Inputs เลือกได้เฉพาะไฟล์)">5<span class="tip" role="tooltip"><b>ปุ่ม ...</b>เลือกไฟล์ (Inputs เลือกได้เฉพาะไฟล์)</span></button><button type="button" class="hs left" style="left:3.94%;top:64.96%" aria-label="6. + Add input: เพิ่มแถวใหม่">6<span class="tip" role="tooltip"><b>+ Add input</b>เพิ่มแถวใหม่</span></button><button type="button" class="hs left" style="left:3.94%;top:55.26%" aria-label="7. รายการจาก .wfd: หลังกด Read จะมีรายชื่อให้เลือก">7<span class="tip" role="tooltip"><b>รายการจาก .wfd</b>หลังกด Read จะมีรายชื่อให้เลือก</span></button></div><figcaption>หลังกด Read ช่องชื่อ input มีรายการจาก workflow ให้เลือก <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>Read from .wfd</b><span>เรียก InspireCLI -h ครั้งเดียว ได้ข้อมูลทั้ง 4 ส่วน</span></div></li><li><span class="n">2</span><div><b>สถานะ</b><span>จำนวนที่อ่านได้ หรือ ✗ ถ้าอ่านไม่สำเร็จ (ดูรายละเอียดใน log)</span></div></li><li><span class="n">3</span><div><b>ชื่อ input</b><span>dropdown ชื่อ -dif ของ workflow (ตัด -dif ออกแล้ว) ยังพิมพ์เองได้</span></div></li><li><span class="n">4</span><div><b>path</b><span>ไฟล์ข้อมูล/สคริปต์ ใช้ ${...} ได้</span></div></li><li><span class="n">5</span><div><b>ปุ่ม ...</b><span>เลือกไฟล์ (Inputs เลือกได้เฉพาะไฟล์)</span></div></li><li><span class="n">6</span><div><b>+ Add input</b><span>เพิ่มแถวใหม่</span></div></li><li><span class="n">7</span><div><b>รายการจาก .wfd</b><span>หลังกด Read จะมีรายชื่อให้เลือก</span></div></li></ol></figure>
+<div class="table-wrap"><table>
+<thead><tr><th>ส่วน</th><th>อ่านจาก -h</th><th>ตัวอย่าง</th></tr></thead>
+<tbody>
+<tr><td>Cacher</td><td>บรรทัด <code>-usecache&lt;name&gt;</code></td><td><code>-usecacheDataCacher9GovWfd Bool</code> → <b>DataCacher9GovWfd</b></td></tr>
+<tr><td>External Workflows</td><td>บรรทัด <code>-extwfd&lt;module&gt;</code></td><td><code>-extwfdCrlWfd Location</code> → <b>CrlWfd</b></td></tr>
+<tr><td>Inputs</td><td>บรรทัด <code>-dif&lt;name&gt;</code> ใน Workflow parameters (ยกเว้น -dif ที่เป็นไฟล์ cache ของ DataCacher)</td><td><code>-difPostFunction Location</code> → <b>PostFunction</b></td></tr>
+<tr><td>Param Inputs</td><td>บรรทัด <code>-&lt;command&gt;&lt;moduleName&gt;</code> ของ ParamInput</td><td><code>-jobNameParamInput1 String</code> → command <b>jobName</b>, module <b>ParamInput1</b></td></tr>
+<tr><td>Outputs</td><td>รายการใต้ <code>Outputs:</code></td><td><code>Print_PS (Output)</code> → <b>Print_PS</b></td></tr>
+</tbody></table></div>
+<ul>
+  <li>ไม่นับ <code>-diUseRange…</code>, <code>-diStartRecord…</code>, <code>-dof…</code> และตัวเลือกของ module อื่น เช่น <code>-useerrorrecoveringLayout1</code></li>
+  <li>ค่าที่มีอยู่แล้วในแต่ละแถวไม่ถูกเปลี่ยน dropdown แค่เพิ่มตัวเลือก และไม่เพิ่มแถวให้อัตโนมัติ</li>
+  <li>ใน log จะเตือนสีน้ำเงินถ้าชื่อที่กรอกไว้ไม่มีใน workflow เช่น <code>⚠ Outputs not found in the workflow (check spelling): RP00_FileCheckr</code></li>
+  <li>รายการไม่ได้บันทึกลง config ปิดเปิดโปรแกรมใหม่ต้องกด Read อีกครั้ง</li>
+</ul>
+<div class="callout tip"><p>ถ้า ParamInput module ไม่ได้ชื่อ <code>ParamInput&lt;เลข&gt;</code> ตามมาตรฐาน ให้กรอกชื่อ module นั้นไว้ในช่อง moduleName อย่างน้อย 1 แถวก่อนกด Read โปรแกรมจึงแยก command ออกจากชื่อ module ได้</p></div>
+<h3 id="dropdown-search">ค้นหาและเลื่อนรายการใน dropdown</h3>
+<p>ทุก dropdown (ชื่อ Cacher, Inputs, moduleName/command ของ Param Inputs, Outputs และ File type) เปิดแล้วมี<b>ช่องค้นหา 🔍</b> อยู่ด้านบน เคอร์เซอร์อยู่ในช่องนั้นทันที พิมพ์ได้เลย</p>
+<div class="table-wrap"><table>
+<thead><tr><th>ทำอะไร</th><th>วิธี</th></tr></thead>
+<tbody>
+<tr><td>ค้นหา</td><td>พิมพ์บางส่วนของชื่อ ไม่สนตัวพิมพ์เล็กใหญ่ พิมพ์หลายคำคั่นด้วยเว้นวรรคได้ เช่น <code>cc return</code> → <code>CreditCardWfd-CC_ReturnFile</code> ชื่อที่ขึ้นต้นด้วยคำค้นจะอยู่บนสุด</td></tr>
+<tr><td>เลื่อนรายการ</td><td>หมุน <b>scroll เมาส์</b> หรือลาก scrollbar (แสดงครั้งละ 12 รายการ)</td></tr>
+<tr><td>เลือก</td><td>คลิกที่รายการ หรือใช้ <kbd>↑</kbd> <kbd>↓</kbd> <kbd>PgUp</kbd> <kbd>PgDn</kbd> แล้วกด <kbd>Enter</kbd></td></tr>
+<tr><td>ปิดโดยไม่เลือก</td><td><kbd>Esc</kbd> หรือคลิกที่อื่น หรือกดลูกศร ▾ อีกครั้ง</td></tr>
+<tr><td>เปิดด้วยคีย์บอร์ด</td><td>อยู่ในช่องแล้วกด <kbd>↓</kbd></td></tr>
+</tbody></table></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="inputs" data-title="Cacher, Inputs, External Workflows และ Param Inputs">
+<h2><span class="num">8</span>Cacher, Inputs, External Workflows และ Param Inputs</h2>
+<h3 id="cacher">Cacher (DataCacher)</h3>
+<p>สำหรับ workflow ที่มี module <b>DataCacher</b> หนึ่งแถวต่อหนึ่ง DataCacher ส่งเป็น <code>-usecache&lt;name&gt;</code> และ <code>-dif&lt;name&gt; "&lt;.tsd&gt;"</code> ใน <code>InspireCLI -h</code> จะเห็นเป็นคู่แบบนี้</p>
+<div class="code"><pre>-usecacheDataCacher9GovWfd Bool
+  Use DataCacherDataCacher9
+-difDataCacher9GovWfd Location
+  Cache file locationDataCacher9</pre></div>
+<figure class="shot" id="fig-cacher"><div class="shot-frame"><img src="img/cacher.png" width="482" height="246" alt="ส่วน Cacher อยู่ก่อน Inputs แถวแรกเปิดใช้ แถวที่สองปิดใช้" loading="lazy"><button type="button" class="hs left" style="left:3.94%;top:38.62%" aria-label="1. Use: ติ๊ก = ใช้ cache (-usecache…true) / ไม่ติ๊ก = ไม่ใช้ (-usecache…false)">1<span class="tip" role="tooltip"><b>Use</b>ติ๊ก = ใช้ cache (-usecache…true) / ไม่ติ๊ก = ไม่ใช้ (-usecache…false)</span></button><button type="button" class="hs left" style="left:16.80%;top:37.80%" aria-label="2. ชื่อ DataCacher: dropdown จาก -usecache&lt;name&gt; ของ workflow ยังพิมพ์เองได้">2<span class="tip" role="tooltip"><b>ชื่อ DataCacher</b>dropdown จาก -usecache&lt;name&gt; ของ workflow ยังพิมพ์เองได้</span></button><button type="button" class="hs" style="left:49.17%;top:37.80%" aria-label="3. Cache file (.tsd): ไฟล์ cache ส่งเป็น -dif&lt;name&gt; ใช้ ${...} ได้">3<span class="tip" role="tooltip"><b>Cache file (.tsd)</b>ไฟล์ cache ส่งเป็น -dif&lt;name&gt; ใช้ ${...} ได้</span></button><button type="button" class="hs" style="left:70.33%;top:38.62%" aria-label="4. Clear: ติ๊ก = ลบไฟล์ .tsd ทุกครั้งที่กด Generate ก่อนรัน InspireCLI (กันลืมลบ cache เก่า)">4<span class="tip" role="tooltip"><b>Clear</b>ติ๊ก = ลบไฟล์ .tsd ทุกครั้งที่กด Generate ก่อนรัน InspireCLI (กันลืมลบ cache เก่า)</span></button><button type="button" class="hs right" style="left:84.44%;top:37.80%" aria-label="5. ปุ่ม ...: เลือกหรือตั้งชื่อไฟล์ .tsd (ไฟล์ยังไม่มีก็ได้)">5<span class="tip" role="tooltip"><b>ปุ่ม ...</b>เลือกหรือตั้งชื่อไฟล์ .tsd (ไฟล์ยังไม่มีก็ได้)</span></button><button type="button" class="hs left" style="left:3.94%;top:51.63%" aria-label="6. แถวที่ปิดใช้: ช่อง path เป็นสีเทา ค่าเดิมยังเก็บไว้">6<span class="tip" role="tooltip"><b>แถวที่ปิดใช้</b>ช่อง path เป็นสีเทา ค่าเดิมยังเก็บไว้</span></button><button type="button" class="hs left" style="left:3.94%;top:65.45%" aria-label="7. + Add cacher: เพิ่มแถวใหม่">7<span class="tip" role="tooltip"><b>+ Add cacher</b>เพิ่มแถวใหม่</span></button></div><figcaption>ส่วน Cacher อยู่ก่อน Inputs แถวแรกเปิดใช้ แถวที่สองปิดใช้ <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>Use</b><span>ติ๊ก = ใช้ cache (-usecache…true) / ไม่ติ๊ก = ไม่ใช้ (-usecache…false)</span></div></li><li><span class="n">2</span><div><b>ชื่อ DataCacher</b><span>dropdown จาก -usecache&lt;name&gt; ของ workflow ยังพิมพ์เองได้</span></div></li><li><span class="n">3</span><div><b>Cache file (.tsd)</b><span>ไฟล์ cache ส่งเป็น -dif&lt;name&gt; ใช้ ${...} ได้</span></div></li><li><span class="n">4</span><div><b>Clear</b><span>ติ๊ก = ลบไฟล์ .tsd ทุกครั้งที่กด Generate ก่อนรัน InspireCLI (กันลืมลบ cache เก่า)</span></div></li><li><span class="n">5</span><div><b>ปุ่ม ...</b><span>เลือกหรือตั้งชื่อไฟล์ .tsd (ไฟล์ยังไม่มีก็ได้)</span></div></li><li><span class="n">6</span><div><b>แถวที่ปิดใช้</b><span>ช่อง path เป็นสีเทา ค่าเดิมยังเก็บไว้</span></div></li><li><span class="n">7</span><div><b>+ Add cacher</b><span>เพิ่มแถวใหม่</span></div></li></ol></figure>
+<div class="table-wrap"><table>
+<thead><tr><th>สถานะในแถว</th><th>คำสั่งที่ส่งให้ InspireCLI</th></tr></thead>
+<tbody>
+<tr><td>☑ Use + มี path</td><td><code>-usecacheDataCacher9GovWfd "true" -difDataCacher9GovWfd "D:/cache/GovWfd.tsd"</code></td></tr>
+<tr><td>☑ Use + path ว่าง</td><td><code>-usecacheDataCacher9GovWfd "true"</code> (ใช้ตำแหน่ง cache ที่ตั้งไว้ใน .wfd)</td></tr>
+<tr><td>☐ Use</td><td><code>-usecacheDataCacher9GovWfd "false"</code> (ไม่ส่ง path แม้จะกรอกไว้)</td></tr>
+</tbody></table></div>
+<ul>
+  <li>ปุ่ม <b>…</b> เปิดหน้าต่างแบบ "บันทึกไฟล์" พิมพ์ชื่อไฟล์ <code>.tsd</code> ใหม่ได้ เพราะไฟล์ cache มักยังไม่มีจนกว่าจะรันครั้งแรก เลือกไฟล์เดิมก็ไม่ถามเขียนทับ</li>
+  <li>ชื่อ DataCacher ต้อง<b>ไม่ซ้ำ</b>กับชื่อในส่วน Inputs ถ้าเคยใส่ไฟล์ cache ไว้ใน Inputs ให้ย้ายมาที่ Cacher แล้วลบแถวใน Inputs ออก</li>
+  <li>ตอน Generate log จะแสดงสถานะ เช่น <code>DataCacher DataCacher9GovWfd: ON  (cache file: …)</code></li>
+</ul>
+<h4>ลบ cache อัตโนมัติก่อน Generate (Clear)</h4>
+<p>DataCacher จะใช้ข้อมูลในไฟล์ <code>.tsd</code> ที่สร้างไว้จากการรันครั้งก่อน ถ้าข้อมูล input เปลี่ยนแต่ลืมลบไฟล์ cache ผลลัพธ์จะออกมาจากข้อมูลเก่า ติ๊ก <b>Clear</b> ในแถวนั้นเพื่อให้โปรแกรมลบไฟล์ <code>.tsd</code> ทุกครั้งที่กด Generate ก่อนเรียก InspireCLI</p>
+<ul>
+  <li>ลบเฉพาะแถวที่ติ๊กทั้ง <b>Use</b> และ <b>Clear</b> และเฉพาะ<b>ไฟล์</b>ที่นามสกุล <code>.tsd</code> เท่านั้น path อื่น (เช่นไฟล์ข้อมูล .csv, โฟลเดอร์, <code>vcs://</code>) จะไม่ถูกลบและมีคำเตือนใน log</li>
+  <li>เปิด Read sub folders จะลบ cache ของแต่ละโฟลเดอร์ย่อยตาม <code>${path.input}</code> ของโฟลเดอร์นั้น</li>
+  <li>ถ้าลบไม่ได้ (ไฟล์ถูกเปิดใช้อยู่ / ไม่มีสิทธิ์) โปรแกรม<b>หยุดไม่รัน InspireCLI</b> เพื่อไม่ให้ได้ผลจาก cache เก่า</li>
+  <li>log จะแสดง <code>🗑 Cacher …: cleared cache file …</code> หรือ <code>no cache file to clear</code></li>
+  <li>config เดิมที่ยังไม่มีค่านี้จะ<b>ไม่ลบ</b>จนกว่าจะติ๊ก Clear แล้ว Save (YAML: <code>clearBeforeRun: true</code>)</li>
+</ul>
+<h4 id="cacher-wait">รอ cache ก่อนรันพร้อมกัน (Wait) — เฉพาะ InspirePSCLI</h4>
+<p>เมื่อใช้ engine InspirePSCLI และเปิด Cacher ไว้ โปรแกรมจะรันงานทีละงานก่อน แล้วค่อยส่งงานที่เหลือพร้อมกัน เพื่อไม่ให้หลายงานสร้างไฟล์ <code>.tsd</code> เดียวกันพร้อมกัน (<code>0166 … cannot be created</code>) งานไหนสร้าง cache ไหนขึ้นกับวิธีเขียน workflow แต่ละตัว โปรแกรมจึงเดาเองไม่ได้ ให้ติ๊ก <b>Wait</b> ที่ Cacher ที่ต้องมีไฟล์ก่อนรันพร้อมกัน</p>
+<ul>
+  <li>ติ๊ก Wait อย่างน้อยหนึ่งแถว: รันทีละงานจน<b>ไฟล์ .tsd ของทุกแถวที่ติ๊ก</b>มีครบ แล้วจึงรันพร้อมกัน</li>
+  <li>ไม่ติ๊กเลย: แบบเดิม คือรันพร้อมกันทันทีที่มีไฟล์ cache ไฟล์แรก</li>
+  <li>ติ๊กเฉพาะ cache ที่รอบนี้สร้างจริง ถ้าติ๊กแถวที่ไม่มีงานไหนสร้าง ทุกงานจะรันทีละงาน และ log ขึ้น <code>⚠ Every job ran one at a time - the cache file(s) to wait for never appeared</code></li>
+  <li>ย้าย output ที่สร้าง cache ใหญ่ (เช่น Proof) ขึ้นไปไว้แถวต้นๆ ของ Outputs จะเข้าช่วงรันพร้อมกันได้เร็วขึ้น</li>
+  <li>cache ที่ path เป็น <code>vcs://</code>, ว่าง หรือมี <code>${…}</code> ที่ยังแทนค่าไม่ได้ ตรวจไฟล์ไม่ได้ จะมีคำเตือนและไม่รอแถวนั้น</li>
+  <li>ใช้ได้เฉพาะ Engine = InspirePSCLI ถ้าเลือก InspireCLI ช่อง Wait จะเป็นสีเทา (InspireCLI รันทีละงานอยู่แล้ว) ค่าที่ติ๊กไว้ยังเก็บใน config YAML: <code>waitBeforeParallel: true</code></li>
+</ul>
+<div class="callout info"><p>ปิด "Use" แล้วค่า path ยังถูกบันทึกไว้ใน <code>config.yaml</code> (<code>parameters.cachers[].path</code>) เปิดใช้อีกครั้งได้ทันทีโดยไม่ต้องเลือกไฟล์ใหม่</p></div>
+<h3>Inputs <code>-dif&lt;name&gt; "&lt;path&gt;"</code></h3>
+<p>หนึ่งแถวต่อหนึ่ง Data Input หรือ Script file ของ workflow ปุ่ม <b>…</b> เปิดหน้าต่างเลือก<b>ไฟล์</b>เท่านั้น เริ่มที่โฟลเดอร์ของค่าเดิม ถ้าค่าเป็น <code>vcs://…</code> ให้พิมพ์เอง</p>
+<h3 id="external-workflows">External Workflows <code>-extwfd&lt;module&gt; "&lt;child .wfd&gt;"</code></h3>
+<p>กำหนดว่า External Workflow module แต่ละตัวของ workflow จะโหลด workflow ลูกไฟล์ไหน (แทน path ที่บันทึกไว้ใน workflow แม่) ชื่อ module อ่านได้จาก <code>InspireCLI -h</code> เช่น <code>-extwfdCrlWfd Location / External workflow</code></p>
+<figure class="shot" id="fig-externals"><div class="shot-frame"><img src="img/externals.png" width="482" height="244" alt="External Workflows อยู่ต่อจาก Inputs ชื่อ module เลือกจาก dropdown หลังกด Read" loading="lazy"><button type="button" class="hs low left" style="left:3.94%;top:25.00%" aria-label="1. ชื่อ module: ชื่อ External Workflow module จาก -extwfd&lt;name&gt; ของ workflow">1<span class="tip" role="tooltip"><b>ชื่อ module</b>ชื่อ External Workflow module จาก -extwfd&lt;name&gt; ของ workflow</span></button><button type="button" class="hs low" style="left:36.31%;top:25.00%" aria-label="2. child .wfd: path ของ workflow ลูก ถ้าเป็น vcs โปรแกรมเติม branch / approval state จากส่วน ICM ให้">2<span class="tip" role="tooltip"><b>child .wfd</b>path ของ workflow ลูก ถ้าเป็น vcs โปรแกรมเติม branch / approval state จากส่วน ICM ให้</span></button><button type="button" class="hs low right" style="left:84.44%;top:25.00%" aria-label="3. ปุ่ม ...: เลือกไฟล์ .wfd ในเครื่อง (ถ้าเป็น vcs ให้พิมพ์เอง)">3<span class="tip" role="tooltip"><b>ปุ่ม ...</b>เลือกไฟล์ .wfd ในเครื่อง (ถ้าเป็น vcs ให้พิมพ์เอง)</span></button><button type="button" class="hs left" style="left:3.94%;top:52.87%" aria-label="4. + Add external workflow: เพิ่มแถวใหม่">4<span class="tip" role="tooltip"><b>+ Add external workflow</b>เพิ่มแถวใหม่</span></button><button type="button" class="hs left" style="left:3.94%;top:38.11%" aria-label="5. รายการจาก .wfd: หลังกด Read จะมีชื่อ module ให้เลือก">5<span class="tip" role="tooltip"><b>รายการจาก .wfd</b>หลังกด Read จะมีชื่อ module ให้เลือก</span></button></div><figcaption>External Workflows อยู่ต่อจาก Inputs ชื่อ module เลือกจาก dropdown หลังกด Read <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>ชื่อ module</b><span>ชื่อ External Workflow module จาก -extwfd&lt;name&gt; ของ workflow</span></div></li><li><span class="n">2</span><div><b>child .wfd</b><span>path ของ workflow ลูก ถ้าเป็น vcs โปรแกรมเติม branch / approval state จากส่วน ICM ให้</span></div></li><li><span class="n">3</span><div><b>ปุ่ม ...</b><span>เลือกไฟล์ .wfd ในเครื่อง (ถ้าเป็น vcs ให้พิมพ์เอง)</span></div></li><li><span class="n">4</span><div><b>+ Add external workflow</b><span>เพิ่มแถวใหม่</span></div></li><li><span class="n">5</span><div><b>รายการจาก .wfd</b><span>หลังกด Read จะมีชื่อ module ให้เลือก</span></div></li></ol></figure>
+<ul>
+  <li>path แบบ <code>vcs://…</code> โปรแกรม<b>เติม branch / approval state จากส่วน ICM ให้อัตโนมัติ</b> (กฎเดียวกับ .wfd template) เช่น <code>vcs:B:Develop:S:DEV//Work/…/KTC_STM_CRL_EXTERNAL_ALL_PART.wfd</code> — log ตอน Generate แสดง <code>External workflow CrlWfd: …</code></li>
+  <li>path ที่มี parameter อยู่แล้ว (เช่น <code>vcs:FBNI:Develop//…</code>, <code>vcs:v:31:…</code>) หรือไฟล์ในเครื่อง ส่งตามที่กรอก</li>
+  <li>เว้น path ว่าง = ใช้ workflow ลูกตามที่บันทึกไว้ใน workflow แม่</li>
+  <li>จำเป็นเพราะ InspireCLI ไม่นำ <code>-icmpreferredbranches</code> / <code>-icmapprovalstates</code> ไปใช้กับ workflow ลูก (ทดสอบแล้ว) — ดู <a href="#faq-external">FAQ</a></li>
+</ul>
+<h3>Param Inputs <code>-&lt;command&gt;&lt;moduleName&gt; "&lt;value&gt;"</code></h3>
+<figure class="shot" id="fig-params"><div class="shot-frame"><img src="img/params.png" width="482" height="288" alt="dropdown ของ command กรองตาม module ในแถวนั้น" loading="lazy"><button type="button" class="hs low left" style="left:3.94%;top:21.18%" aria-label="1. moduleName: ชื่อ ParamInput module เช่น ParamInput1">1<span class="tip" role="tooltip"><b>moduleName</b>ชื่อ ParamInput module เช่น ParamInput1</span></button><button type="button" class="hs low" style="left:30.08%;top:21.18%" aria-label="2. command: dropdown แสดงเฉพาะ command ของ module ในแถวนั้น">2<span class="tip" role="tooltip"><b>command</b>dropdown แสดงเฉพาะ command ของ module ในแถวนั้น</span></button><button type="button" class="hs low" style="left:58.30%;top:21.18%" aria-label="3. value: ค่าที่ส่งให้ parameter ใช้ ${...} ได้">3<span class="tip" role="tooltip"><b>value</b>ค่าที่ส่งให้ parameter ใช้ ${...} ได้</span></button><button type="button" class="hs low right" style="left:84.44%;top:21.18%" aria-label="4. ปุ่ม ...: เลือกโฟลเดอร์หรือไฟล์">4<span class="tip" role="tooltip"><b>ปุ่ม ...</b>เลือกโฟลเดอร์หรือไฟล์</span></button><button type="button" class="hs" style="left:30.08%;top:54.51%" aria-label="5. กรองตาม module: แถวที่เลือก ParamInput2 เห็นเฉพาะ command ของ ParamInput2">5<span class="tip" role="tooltip"><b>กรองตาม module</b>แถวที่เลือก ParamInput2 เห็นเฉพาะ command ของ ParamInput2</span></button></div><figcaption>dropdown ของ command กรองตาม module ในแถวนั้น <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>moduleName</b><span>ชื่อ ParamInput module เช่น ParamInput1</span></div></li><li><span class="n">2</span><div><b>command</b><span>dropdown แสดงเฉพาะ command ของ module ในแถวนั้น</span></div></li><li><span class="n">3</span><div><b>value</b><span>ค่าที่ส่งให้ parameter ใช้ ${...} ได้</span></div></li><li><span class="n">4</span><div><b>ปุ่ม ...</b><span>เลือกโฟลเดอร์หรือไฟล์</span></div></li><li><span class="n">5</span><div><b>กรองตาม module</b><span>แถวที่เลือก ParamInput2 เห็นเฉพาะ command ของ ParamInput2</span></div></li></ol></figure>
+<ul>
+  <li>เลือก <b>moduleName</b> แล้ว dropdown ของ <b>command</b> แสดงเฉพาะ command ของ module นั้น ถ้า module ว่างจะแสดงทุก command</li>
+  <li>เลือก command ก่อนก็ได้ ถ้า command นั้นมีใน module เดียว โปรแกรมเติม moduleName ให้</li>
+</ul>
+<figure class="shot" id="fig-params_picker"><div class="shot-frame"><img src="img/params_picker.png" width="612" height="206" alt="ปุ่ม … ของ Param Inputs เลือกได้ทั้งโฟลเดอร์และไฟล์" loading="lazy"><button type="button" class="hs low" style="left:66.50%;top:29.61%" aria-label="1. ปุ่ม ...: Param Inputs มีเมนูให้เลือกว่าจะเลือกโฟลเดอร์หรือไฟล์">1<span class="tip" role="tooltip"><b>ปุ่ม ...</b>Param Inputs มีเมนูให้เลือกว่าจะเลือกโฟลเดอร์หรือไฟล์</span></button></div><figcaption>ปุ่ม … ของ Param Inputs เลือกได้ทั้งโฟลเดอร์และไฟล์ <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>ปุ่ม ...</b><span>Param Inputs มีเมนูให้เลือกว่าจะเลือกโฟลเดอร์หรือไฟล์</span></div></li></ol></figure>
+<div class="callout info"><p>ค่าที่เลือกจากปุ่ม … จะเป็น path เต็ม ถ้าต้องการให้ตามค่า Input dir ให้พิมพ์ <code>${path.input}</code> เอง (สำคัญเมื่อเปิด Read sub folders)</p></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="outputs" data-title="Outputs">
+<h2><span class="num">9</span>Outputs</h2>
+<p class="lead">แต่ละแถวคือ output หนึ่งงาน (<code>-o</code>) ลำดับของแถวคือลำดับที่ InspireCLI รัน</p>
+<figure class="shot" id="fig-outputs"><div class="shot-frame"><img src="img/outputs.png" width="482" height="450" alt="output ชนิด Output (พิมพ์) เลือก File type ได้เฉพาะ PDF / PS2 / PS3 / TNO / AFP" loading="lazy"><button type="button" class="hs low left" style="left:3.94%;top:29.11%" aria-label="1. moduleName: ชื่อ output module (ค่าของ -o) เลือกจาก dropdown หลังกด Read">1<span class="tip" role="tooltip"><b>moduleName</b>ชื่อ output module (ค่าของ -o) เลือกจาก dropdown หลังกด Read</span></button><button type="button" class="hs low" style="left:42.53%;top:29.11%" aria-label="2. File type: Output (พิมพ์) เลือกได้ PDF / PS2 / PS3 / TNO / AFP หรือ (none) = ใช้ค่าในไฟล์ .job">2<span class="tip" role="tooltip"><b>File type</b>Output (พิมพ์) เลือกได้ PDF / PS2 / PS3 / TNO / AFP หรือ (none) = ใช้ค่าในไฟล์ .job</span></button><button type="button" class="hs left" style="left:3.94%;top:36.22%" aria-label="3. config (.job): ไฟล์ .job ของ output นี้ (-c)">3<span class="tip" role="tooltip"><b>config (.job)</b>ไฟล์ .job ของ output นี้ (-c)</span></button><button type="button" class="hs" style="left:59.13%;top:36.22%" aria-label="4. ปุ่ม ...: เลือกไฟล์ .job เปิดที่ Job-config dir และเขียนเป็น ${path.jobConfig}/...">4<span class="tip" role="tooltip"><b>ปุ่ม ...</b>เลือกไฟล์ .job เปิดที่ Job-config dir และเขียนเป็น ${path.jobConfig}/...</span></button><button type="button" class="hs" style="left:66.18%;top:36.22%" aria-label="5. filename: รูปแบบชื่อไฟล์ผลลัพธ์ (-f) เช่น %f.%e">5<span class="tip" role="tooltip"><b>filename</b>รูปแบบชื่อไฟล์ผลลัพธ์ (-f) เช่น %f.%e</span></button><button type="button" class="hs low right" style="left:84.85%;top:29.11%" aria-label="6. ▲ / ▼: เลื่อนลำดับ ลำดับแถว = ลำดับการ generate">6<span class="tip" role="tooltip"><b>▲ / ▼</b>เลื่อนลำดับ ลำดับแถว = ลำดับการ generate</span></button><button type="button" class="hs low right" style="left:91.49%;top:29.11%" aria-label="7. ✕: ลบแถว">7<span class="tip" role="tooltip"><b>✕</b>ลบแถว</span></button></div><figcaption>output ชนิด Output (พิมพ์) เลือก File type ได้เฉพาะ PDF / PS2 / PS3 / TNO / AFP <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>moduleName</b><span>ชื่อ output module (ค่าของ -o) เลือกจาก dropdown หลังกด Read</span></div></li><li><span class="n">2</span><div><b>File type</b><span>Output (พิมพ์) เลือกได้ PDF / PS2 / PS3 / TNO / AFP หรือ (none) = ใช้ค่าในไฟล์ .job</span></div></li><li><span class="n">3</span><div><b>config (.job)</b><span>ไฟล์ .job ของ output นี้ (-c)</span></div></li><li><span class="n">4</span><div><b>ปุ่ม ...</b><span>เลือกไฟล์ .job เปิดที่ Job-config dir และเขียนเป็น ${path.jobConfig}/...</span></div></li><li><span class="n">5</span><div><b>filename</b><span>รูปแบบชื่อไฟล์ผลลัพธ์ (-f) เช่น %f.%e</span></div></li><li><span class="n">6</span><div><b>▲ / ▼</b><span>เลื่อนลำดับ ลำดับแถว = ลำดับการ generate</span></div></li><li><span class="n">7</span><div><b>✕</b><span>ลบแถว</span></div></li></ol></figure>
+<h3>File type กรองตามชนิดของ output</h3>
+<p>หลังกด <a href="#read-wfd">Read from .wfd</a> โปรแกรมรู้ชนิดของแต่ละ output จากวงเล็บท้ายชื่อใน <code>-h</code> แล้วจำกัดตัวเลือก File type ให้ตรงชนิด</p>
+<div class="table-wrap"><table>
+<thead><tr><th>ชนิดใน -h</th><th>File type ที่เลือกได้</th><th>ส่งให้ InspireCLI</th></tr></thead>
+<tbody>
+<tr><td><code>CreditCardWfd-CC_Preview (Output)</code></td><td>(none), AFP, PS2, PS3, DOCX, IMAGE, TNO, PDF, PDF_FIXED, RASTER, TEXT (ตามลำดับใน Inspire Designer)</td><td><code>-e &lt;type&gt;</code> (TNO ส่งเป็น <code>InspireNative</code>, PDF_FIXED ส่งเป็น <code>PDFFix</code>)</td></tr>
+<tr><td><code>CreditCardWfd-CC_ReturnFile (Data Output)</code></td><td>(none), CSV, FLAT, PURE_FLAT, NULL, TSD, XML, XLSX, JSON, DEFINITION_IN_JSON, ESD (ตามลำดับใน Inspire Designer)</td><td><code>-dataoutputtype &lt;type&gt;</code> เช่น <code>CSV</code>, <code>PureFlat</code>, <code>DefinitionInJSON</code> · (none) ไม่ส่ง ใช้ชนิดที่ตั้งใน Data Output ของ workflow</td></tr>
+<tr><td>ยังไม่ได้กด Read / พิมพ์ชื่อเอง</td><td>แสดงทุกชนิด</td><td>ตามชนิดที่เลือก</td></tr>
+</tbody></table></div>
+<figure class="shot" id="fig-outputs_data"><div class="shot-frame"><img src="img/outputs_data.png" width="482" height="450" alt="output ชนิด Data Output เลือก File type ได้เฉพาะ JSON / XLSX / CSV / TSD / FLAT / NULL" loading="lazy"><button type="button" class="hs low left" style="left:3.94%;top:13.56%" aria-label="1. Data Output: output ชนิด Data Output (จาก -h) เช่น JsonTransDataOutput">1<span class="tip" role="tooltip"><b>Data Output</b>output ชนิด Data Output (จาก -h) เช่น JsonTransDataOutput</span></button><button type="button" class="hs low" style="left:42.53%;top:13.56%" aria-label="2. File type: เลือกได้เฉพาะ JSON / XLSX / CSV / TSD / FLAT / NULL หรือ (none)">2<span class="tip" role="tooltip"><b>File type</b>เลือกได้เฉพาะ JSON / XLSX / CSV / TSD / FLAT / NULL หรือ (none)</span></button></div><figcaption>output ชนิด Data Output เลือก File type ได้เฉพาะ JSON / XLSX / CSV / TSD / FLAT / NULL <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>Data Output</b><span>output ชนิด Data Output (จาก -h) เช่น JsonTransDataOutput</span></div></li><li><span class="n">2</span><div><b>File type</b><span>เลือกได้เฉพาะ JSON / XLSX / CSV / TSD / FLAT / NULL หรือ (none)</span></div></li></ol></figure>
+<ul>
+  <li>เลือกชื่อ output จาก dropdown แล้ว File type เดิมไม่ตรงชนิด จะถูกล้างเป็น <b>(none)</b> ให้เลือกใหม่</li>
+  <li>ค่าที่โหลดจาก config ไม่ถูกเปลี่ยนเอง ถ้าไม่ตรงชนิด log จะเตือน เช่น <code>⚠ Outputs file type: CC_ReturnFile: PDF is not a Data Output type</code></li>
+  <li>ช่อง File type เลือกจากรายการได้อย่างเดียว พิมพ์เองไม่ได้ (กันพิมพ์ผิด)</li>
+  <li>เลือก File type ที่เป็น Data Output แล้วจะมีช่อง <b>Codec</b> ขึ้นทางขวา เลือก <code>UTF-8</code> หรือ <code>windows-874-2000</code> (ส่งเป็น <code>-datacodec</code>) หรือ <b>(default)</b> = ใช้ค่าที่ตั้งใน Data Output ของ workflow · YAML: <code>dataCodec</code></li>
+  <li>"Data Center" และ "Flat XML" ของ Inspire Designer ยังไม่มีในรายการ ถ้าต้องการใช้ ให้ตั้งชนิดนั้นใน Data Output ของ workflow แล้วเลือก (none)</li>
+  <li><b>Multi</b> ยังไม่รองรับ ถ้า config เดิมมี <code>fileType: MULTI</code> ตอน Generate จะเตือนและใช้ค่าในไฟล์ .job แทน</li>
+  <li>ปุ่ม <b>…</b> ของ config เปิดที่ <b>Job-config dir</b> และแสดงเฉพาะไฟล์ <code>*.job</code> ไฟล์ในโฟลเดอร์นั้นถูกเขียนเป็น <code>${path.jobConfig}/ชื่อไฟล์.job</code></li>
+  <li><b>filename</b> ใช้ token ของ InspireCLI เช่น <code>%f.%e</code> หรือ <code>%p[jobNameParamInput1].%e</code></li>
+  <li>กด <b>▲ / ▼</b> แล้วต้อง <b>Save Config</b> เพื่อบันทึกลำดับใหม่ (Generate ก็บันทึกให้)</li>
+</ul>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="external" data-title="External Tools">
+<h2><span class="num">10</span>External Tools</h2>
+<p class="lead">รันคำสั่งอื่นต่อจาก InspireCLI ตามลำดับ เช่น copy ไฟล์ผลลัพธ์ไปยัง file server</p>
+<figure class="shot" id="fig-external"><div class="shot-frame"><img src="img/external.png" width="482" height="206" alt="แต่ละแถว: path ของโปรแกรม, arguments และ timeout (วินาที)" loading="lazy"><button type="button" class="hs" style="left:34.02%;top:31.55%" aria-label="1. Enable External Tools: ต้องติ๊กก่อน tools ในรายการจึงจะถูกรัน (ค่าเริ่มต้นปิด)">1<span class="tip" role="tooltip"><b>Enable External Tools</b>ต้องติ๊กก่อน tools ในรายการจึงจะถูกรัน (ค่าเริ่มต้นปิด)</span></button></div><figcaption>แต่ละแถว: path ของโปรแกรม, arguments และ timeout (วินาที) <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>Enable External Tools</b><span>ต้องติ๊กก่อน tools ในรายการจึงจะถูกรัน (ค่าเริ่มต้นปิด)</span></div></li></ol></figure>
+<ul>
+  <li>ต้องติ๊ก <b>Enable External Tools</b> ก่อน ค่าเริ่มต้นคือปิด ถ้าปิดอยู่ log จะบอกว่าข้ามไปกี่รายการ</li>
+  <li>รันทั้งตอน InspireCLI สำเร็จและไม่สำเร็จ แต่ละ tool ไม่ขึ้นต่อกัน ตัวหนึ่ง fail ตัวถัดไปยังรันต่อ</li>
+  <li><b>timeout</b> เว้นว่าง = รอจนเสร็จ ถ้าใส่ค่า เมื่อครบเวลาโปรแกรมจะหยุดทั้ง process tree</li>
+  <li>ไม่ติ๊ก <b>Enable InspireCLI generation</b> ใน Settings ได้ ถ้าต้องการรันแค่ External Tools</li>
+</ul>
+<div class="callout danger"><p>คำสั่งรันผ่าน shell ของ Windows (<code>cmd.exe</code>) ด้วยสิทธิ์ของผู้ใช้ ใครแก้ <code>config.yaml</code> ได้ก็สั่งรันคำสั่งได้ ใช้เฉพาะคำสั่งที่เชื่อถือได้</p></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="subfolders" data-title="Read sub folders">
+<h2><span class="num">11</span>Read sub folders</h2>
+<p>เมื่อติ๊ก <b>Read sub folders</b> ใน Path โปรแกรมหาโฟลเดอร์ย่อย<b>ระดับแรก</b>ใต้ Input dir แล้วสร้างทุก Outputs ซ้ำหนึ่งรอบต่อโฟลเดอร์ โดยทุก <code>${path.input}</code> ในรอบนั้นหมายถึงโฟลเดอร์ย่อยนั้น ทุกโฟลเดอร์ถูกรวมใน batch เดียว InspireCLI รันครั้งเดียว</p>
+<div class="code"><pre>D:\InspireCLI\input\
+├── FolderA\   → รอบที่ 1: ${path.input} = D:/InspireCLI/input/FolderA
+└── FolderB\   → รอบที่ 2: ${path.input} = D:/InspireCLI/input/FolderB</pre></div>
+<p>log จะมีบรรทัด <code>📁 Processing folder: FolderA</code> คั่นแต่ละรอบ ถ้าไม่มีโฟลเดอร์ย่อยจะจบโดยไม่ error</p>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="generate" data-title="Generate และการอ่าน log">
+<h2><span class="num">12</span>Generate และการอ่าน log</h2>
+<div class="grid2">
+<figure class="shot" id="fig-generating"><div class="shot-frame"><img src="img/generating.png" width="757" height="797" alt="ระหว่างรัน" loading="lazy"><button type="button" class="hs low left" style="left:2.25%;top:5.90%" aria-label="1. ระหว่างรัน: ปุ่มแสดงเวลาที่ใช้ไป และกดซ้ำไม่ได้จนกว่าจะเสร็จ">1<span class="tip" role="tooltip"><b>ระหว่างรัน</b>ปุ่มแสดงเวลาที่ใช้ไป และกดซ้ำไม่ได้จนกว่าจะเสร็จ</span></button><button type="button" class="hs" style="left:50.00%;top:52.63%" aria-label="2. Log: บรรทัดจาก InspireCLI ถูกส่งมาแสดงทันที">2<span class="tip" role="tooltip"><b>Log</b>บรรทัดจาก InspireCLI ถูกส่งมาแสดงทันที</span></button></div><figcaption>ระหว่างรัน <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>ระหว่างรัน</b><span>ปุ่มแสดงเวลาที่ใช้ไป และกดซ้ำไม่ได้จนกว่าจะเสร็จ</span></div></li><li><span class="n">2</span><div><b>Log</b><span>บรรทัดจาก InspireCLI ถูกส่งมาแสดงทันที</span></div></li></ol></figure>
+<figure class="shot" id="fig-log_done"><div class="shot-frame"><img src="img/log_done.png" width="757" height="797" alt="เมื่อรันเสร็จ" loading="lazy"><button type="button" class="hs" style="left:50.00%;top:52.63%" aria-label="1. สรุปผล: ดูบรรทัด Generation Summary และข้อความท้ายสุด">1<span class="tip" role="tooltip"><b>สรุปผล</b>ดูบรรทัด Generation Summary และข้อความท้ายสุด</span></button></div><figcaption>เมื่อรันเสร็จ <span class="hint">· ชี้ที่ตัวเลขเพื่อดูคำอธิบาย · คลิกภาพเพื่อขยาย</span></figcaption><ol class="legend"><li><span class="n">1</span><div><b>สรุปผล</b><span>ดูบรรทัด Generation Summary และข้อความท้ายสุด</span></div></li></ol></figure>
+</div>
+<div class="callout info"><p>ช่อง log แสดง <b>5,000 บรรทัดล่าสุด</b> (บรรทัดเก่ากว่านั้นหายจากหน้าจอ แต่ไฟล์ <code>generate_*.log</code> เก็บครบทุกบรรทัด) ถ้าเลื่อนขึ้นไปอ่านบรรทัดเก่าระหว่างรัน หน้าจอจะไม่ดึงกลับลงล่าง เลื่อนลงสุดเมื่อต้องการให้ตามบรรทัดใหม่อีกครั้ง</p></div>
+<h3 id="stop">ปุ่ม ⏹ Stop</h3>
+<p>อยู่ข้างปุ่ม Generate กดได้เฉพาะระหว่างรัน และถามยืนยันก่อน เมื่อกดแล้ว:</p>
+<ul>
+  <li>output ที่ยังไม่เริ่มจะถูกข้าม และ<b>ไม่รัน External Tools</b></li>
+  <li><b>InspireCLI</b>: process บนเครื่องนี้ถูกปิดทันที</li>
+  <li><b>InspirePSCLI</b>: งานที่กำลังรันบน Formatter ถูกยกเลิกบน server ด้วย (log ขึ้น <code>abort job N on the server: ok;</code>)</li>
+  <li>สรุปผลแยกบรรทัด <code>Stopped: N</code> ออกจาก <code>Failed</code></li>
+</ul>
+<h3>ลำดับที่โปรแกรมทำเมื่อกด Generate</h3>
+<ol class="steps">
+  <li><b>บันทึก config</b>กันลืมกด Save (เข้ารหัสรหัสผ่านด้วย)</li>
+  <li><b>โหลดและแทนค่า ${…}</b>ถอดรหัสรหัสผ่านก่อนแล้วจึงแทนที่ placeholder</li>
+  <li><b>สร้างคำสั่งต่อ output</b><code>Processing 1/3 … ✓ Command prepared</code></li>
+  <li><b>เขียน batch file และรัน InspireCLI</b>ข้อความของ InspireCLI ขึ้นใน log ทันที ไม่มีหน้าต่างดำโผล่</li>
+  <li><b>สรุปผลและ External Tools</b>Generation Summary แล้วจึงรัน tools ที่เปิดใช้</li>
+</ol>
+<div class="table-wrap"><table>
+<thead><tr><th>ข้อความท้าย log</th><th>ความหมาย</th></tr></thead>
+<tbody>
+<tr><td><code>✓ Generation completed successfully!</code></td><td>สร้างคำสั่งครบและ InspireCLI จบด้วย exit code 0</td></tr>
+<tr><td><code>Run log: D:\logs\generate_….log</code></td><td>ไฟล์ log ของรอบนี้ (อยู่ใน Inspire log dir) ส่งไฟล์นี้แทนการคัดลอกจากหน้าจอได้</td></tr>
+<tr><td><code>Stopped: N</code> / <code>⏹ Stopped</code></td><td>กด Stop ระหว่างรัน output N งานไม่ได้รันหรือถูกยกเลิก ไม่นับเป็น Failed</td></tr>
+<tr><td><code>✗ InspireCLI error: … exit code N</code></td><td>InspireCLI รันแล้วแต่คืนค่าไม่ใช่ 0 ให้ดู <code>inspire-YYYYMMDD.log</code> ใน Inspire log dir</td></tr>
+<tr><td><code>✗ No outputs configured …</code> / <code>All N output(s) failed to prepare</code></td><td>ไม่มีคำสั่งให้รัน โปรแกรมจึงไม่เรียก InspireCLI</td></tr>
+<tr><td><span style="color:#1565c0;font-weight:600">สีน้ำเงิน</span></td><td>บรรทัดที่มีคำว่า <b>Warning</b> (ทั้งของ InspireCLI เช่น <code>Warning 0114:…</code> และของโปรแกรม ⚠) งานยังทำต่อได้</td></tr>
+<tr><td><span style="color:#b71c1c;font-weight:600">สีแดงเข้ม</span></td><td>บรรทัดที่มีคำว่า <b>Error</b> เช่น <code>Error 0021:Cannot open file…</code> หรือ <code>✗ InspireCLI error: …</code> ควรตรวจสอบ</td></tr>
+<tr><td><span style="color:#7b1fa2;font-weight:600">Processing line 3 of 5:</span> · <span style="color:#7b1fa2;font-weight:600">Opening workflow</span> … <span style="color:#7b1fa2;font-weight:600">version 31</span> · Running module <span style="color:#7b1fa2;font-weight:600">Group_G_eMail-E_TaxReport</span></td><td>ตัวอักษรสีม่วง: InspireCLI กำลังทำบรรทัดที่เท่าไรของ batch, เปิด workflow <b>version ไหน</b> จริง (ใช้เทียบกับ version ใน ICM) และกำลังรัน output module ไหน</td></tr>
+<tr><td><code>ICM: … | preferred branches: … | approval states: …</code></td><td>ค่า ICM ที่ส่งให้ InspireCLI ในรอบนี้ (ไม่แสดงรหัสผ่าน) ใช้ยืนยันว่า branch / approval state ถูกส่งไปจริง</td></tr>
+</tbody></table></div>
+<div class="callout info"><p><b>exit code 2 จาก "Recoverable error 0030: Nothing to print"</b> เกิดเมื่อบาง output ไม่มีข้อมูลให้พิมพ์ เช่น <code>RP00_FileChecker</code> ที่สร้างไฟล์เฉพาะตอนข้อมูลผิด ผลลัพธ์อื่นยังถูกสร้างครบ ให้ตรวจใน inspire log ว่าไม่มีบรรทัด <code>Error</code> จริง</p></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="cli" data-title="ใช้งานแบบ CLI / ตั้งเวลา">
+<h2><span class="num">13</span>ใช้งานแบบ CLI / ตั้งเวลา</h2>
+<div class="code"><pre>InspireCliGenerator-cli.exe config\config.yaml</pre></div>
+<div class="code"><pre>python main.py config\config.yaml</pre></div>
+<ul>
+  <li>หรือใช้ <code>run_inspirecli.bat</code> ซึ่งเลือก exe ให้เองและเขียนผลลง <code>execution_log.txt</code></li>
+  <li>exit code <b>0</b> = สำเร็จ, ค่าอื่น = มีปัญหา ใช้เป็นเงื่อนไขใน Task Scheduler ได้</li>
+  <li><code>secret.key</code> ถูกหาให้อัตโนมัติจากโฟลเดอร์เดียวกับ config.yaml</li>
+</ul>
+<h3>ตั้งเวลาด้วย Task Scheduler</h3>
+<ol class="steps">
+  <li><b>Create Basic Task</b>ตั้งชื่อและเวลาที่ต้องการ</li>
+  <li><b>Action: Start a program</b>Program: <code>…\dist\InspireCliGenerator-cli.exe</code> Arguments: <code>config\config.yaml</code></li>
+  <li><b>Start in</b>ใส่โฟลเดอร์ <code>…\dist</code> เพื่อให้หา config และ job-config เจอ</li>
+</ol>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="placeholders" data-title="Placeholder ${…}">
+<h2><span class="num">14</span>Placeholder <code>${…}</code></h2>
+<p>อ้างถึงค่าอื่นในไฟล์เดียวกันได้ด้วย <code>${ส่วน.ชื่อ}</code> โปรแกรมแทนค่าตอน Generate และตอน Read ส่วนในไฟล์ยังเก็บเป็นข้อความเดิม แก้ที่เดียวได้หลายจุด</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Placeholder</th><th>มาจาก</th></tr></thead>
+<tbody>
+<tr><td><code>${path.input}</code></td><td>Input dir (หรือโฟลเดอร์ย่อยเมื่อเปิด Read sub folders)</td></tr>
+<tr><td><code>${path.output}</code></td><td>Output dir</td></tr>
+<tr><td><code>${path.jobConfig}</code></td><td>Job-config dir</td></tr>
+<tr><td><code>${settings.temp}</code></td><td>Temp dir</td></tr>
+<tr><td><code>${database.password}</code></td><td>รหัสผ่าน DB (ถอดรหัสแล้ว) เช่นส่งต่อผ่าน Param Inputs</td></tr>
+<tr><td><code>${icm.location}</code></td><td>branch / approval state จากส่วน ICM ในรูปแบบ location ของ vcs พร้อม <code>:</code> ท้าย เช่น <code>B:Develop:S:DEV:</code> (ว่างถ้าไม่ได้ตั้งหรือไม่ได้ติ๊ก Use ICM) ใช้ต่อจาก <code>vcs:</code> เช่น <code>vcs:${icm.location}PI//Work/…/Child.wfd</code></td></tr>
+</tbody></table></div>
+<div class="code"><pre>parameters:
+  cachers:
+  - name: DataCacher9GovWfd
+    enabled: true
+    path: ${path.input}/cache/GovWfd.tsd
+    clearBeforeRun: true
+    waitBeforeParallel: true
+  paramInputs:
+  - moduleName: ParamInput1
+    command: InputPath
+    value: ${path.input}
+  outputs:
+  - moduleName: AllOutput
+    config: ${path.jobConfig}/GenFile.job
+    fileType: PDF
+    filename: '%f.%e'</pre></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="troubleshooting" data-title="แก้ปัญหาที่พบบ่อย">
+<h2><span class="num">15</span>แก้ปัญหาที่พบบ่อย</h2>
+
+<details class="faq"><summary>Read from .wfd ขึ้น <code>Cannot open file vcs://…</code><span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>ล็อกอิน ICM ผ่านแต่เปิด workflow ไม่ได้ ตรวจตามลำดับ:</p>
+<ol><li>path ใน <b>.wfd template</b> ถูกต้องตรงตัว (รวมช่องว่างและตัวพิมพ์)</li>
+<li><b>Approval state</b> ใส่ค่าที่มี version อยู่จริง หรือเว้นว่าง</li>
+<li>ลองคำสั่งเดียวกันใน cmd: <code>"…\InspireCLI.exe" -icmaddress … -icmuser … -icmpassword *** "vcs://…wfd" -h</code></li></ol>
+</div></details>
+
+<details class="faq" id="faq-external"><summary>External workflow ไม่ได้ใช้ branch / approval state เดียวกับ main workflow<span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>อาการใน log: <code>loading external workflow 'vcs://Work/…'</code> (ไม่มี <code>B:</code> / <code>S:</code>) ตามด้วย <code>… is different. Using it anyway.</code> หรือ <code>… does not exist.</code> (ไฟล์มีเฉพาะใน branch อื่น)</p>
+<p>สาเหตุ: path ของ workflow ลูกถูกบันทึกไว้ใน workflow แม่ และ InspireCLI ไม่นำ <code>-icmpreferredbranches</code> / <code>-icmapprovalstates</code> ไปใช้กับ workflow ลูก (ทดสอบแล้วทั้งในคำสั่งหลักและในบรรทัดของ batch)</p>
+<ol>
+<li>กด <b>Read from .wfd</b> แล้วเปิดส่วน <a href="#external-workflows">External Workflows</a></li>
+<li>เพิ่มแถวต่อ module (เช่น <code>CrlWfd</code>, <code>GovWfd</code>) ใส่ path ของ workflow ลูกแบบ <code>vcs://Work/…/KTC_STM_CRL_EXTERNAL_ALL_PART.wfd</code> (คัดลอกได้จากบรรทัด <code>loading external workflow</code> ใน log)</li>
+<li>Generate แล้วตรวจ log: <code>loading external workflow 'vcs:B:Develop:S:DEV//…'</code> และไม่มี <code>is different</code> / <code>does not exist</code></li>
+</ol>
+<p>ถ้ายังขึ้น <code>is different</code> กับ external ที่มี version ใน Develop แล้ว ให้ติ๊ก <b>Strict branch (FBNI)</b> ในส่วน ICM (ทดสอบแล้ว: <code>FBNI:Develop</code> ได้ version ตรงกับที่ workflow แม่ใช้ ส่วน <code>B:Develop</code> ไม่ตรง) — ข้อความ <code>loading external workflow '…'</code> แสดง path <b>โดยตัด</b> <code>B:</code>/<code>FBNI:</code>/<code>S:</code> ออกเสมอ ดูจากบรรทัดนี้ไม่ได้ว่าใช้ branch ไหน</p>
+<p>ถ้าขึ้น <code>Cannot load external workflow</code> หลังติ๊ก Strict แปลว่าไฟล์นั้นยังไม่มี version ใน branch / approval state ที่ตั้งไว้ (เช่นกำลังพัฒนาอยู่ยังไม่ check-in หรือยังไม่ได้ตั้ง state)</p>
+<p>เปลี่ยนเป็น PROD ภายหลังแก้ที่ส่วน ICM ที่เดียว ทั้ง main และ external เปลี่ยนตาม ถ้า workflow รับ path ลูกผ่าน ParamInput แทน ใช้ <code>vcs:${icm.location}…</code> ใน Param Inputs ได้</p>
+</div></details>
+
+<details class="faq"><summary>ตั้ง Preferred branches เป็น Develop แต่ยังได้ workflow จาก Main<span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>ดูบรรทัด <code>Opening workflow …</code> ใน log ถ้าเป็น <code>vcs:v:30:\\Work\…</code> แปลว่า <b>.wfd template</b> ถูกตั้งเป็นลิงก์ของ <b>version 30 แบบตายตัว</b> (คัดลอกลิงก์พร้อม version จาก ICM) InspireCLI จะเปิด version นั้นเสมอ <code>-icmpreferredbranches</code> / <code>-icmapprovalstates</code> จึงไม่มีผล</p>
+<ol><li>แก้ <b>Settings &gt; .wfd template</b> เป็นแบบไม่ระบุ version เช่น <code>vcs://Work/1_DIGITAL (ACME)/INSURE/ACME-INSURE-ePolicy/PROGRAM/ACME-INSURE-ePolicy.wfd</code> (log ตอน Generate / Read จะเสนอ path นี้ให้เป็นสีน้ำเงิน)</li>
+<li>ตรวจบรรทัด <code>ICM: … | preferred branches: Develop | approval states: …</code> ใน log ว่าตรงกับที่ต้องการ</li>
+<li>ตรวจบรรทัด <code>ICM: .wfd opened as vcs:B:Develop:S:DEV//…</code> ถ้าไม่มี แปลว่า path มี parameter อยู่แล้ว (เช่น <code>vcs:v:30:</code>) หรือไม่ได้ติ๊ก Use ICM</li>
+<li>ถ้าต้องการให้ error แทนการกลับไปใช้ Main เมื่อไม่มีไฟล์ใน Develop ให้กรอก path เองเป็น <code>vcs:FBNI:Develop:S:DEV//Work/…</code></li></ol>
+</div></details>
+
+<details class="faq"><summary>ลากหน้าต่างไปจอที่ตั้ง Scale ต่างกัน แล้วหน้าต่างจางลงครู่หนึ่ง<span class="tag info">ข้อมูล</span></summary><div class="body">
+<p>หน้าต่างปรับขนาดตัวหนังสือให้พอดีกับ Scale ของจอที่อยู่ (Settings → System → Display → Scale) ตั้งแต่ 1.16.7 จะปรับ<b>หลังจากปล่อยหน้าต่างแล้วประมาณ 0.4 วินาที</b> ระหว่างลากจึงไม่ค้าง แต่ตอนปรับหน้าต่างจะจางลงครู่หนึ่งขณะวาดทุกช่องใหม่ ซึ่งเป็นข้อจำกัดของ CustomTkinter ถ้าไม่ต้องการอาการนี้ ให้ใช้หน้าจอ Qt ซึ่งไม่จาง (ดู <a href="#gui-choice">เลือกหน้าจอ Tk หรือ Qt</a>)</p>
+</div></details>
+
+<details class="faq"><summary>Generate ขึ้น <code>'…' is in both Cacher and Inputs</code><span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>ชื่อ DataCacher เดียวกันอยู่ทั้งในส่วน Cacher และ Inputs ทำให้คำสั่งมี <code>-dif&lt;name&gt;</code> ซ้ำสองค่า ให้ลบแถวนั้นออกจาก <b>Inputs</b> แล้วกำหนดไฟล์ <code>.tsd</code> ที่ส่วน <a href="#cacher">Cacher</a> แทน</p>
+</div></details>
+
+<details class="faq"><summary>Read from .wfd ขึ้น <code>No 'Outputs:' list in InspireCLI's response</code><span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>ข้อความท้าย error คือคำตอบจริงของ InspireCLI เช่น ล็อกอิน ICM ไม่ผ่าน, ไม่มี license หรือหา InspireCLI.exe ไม่เจอ แก้ตามข้อความนั้น ถ้าใช้เวลาเกิน 3 นาทีโปรแกรมจะยกเลิกให้</p>
+</div></details>
+
+<details class="faq"><summary>Generate จบด้วย <code>exit code 2</code><span class="tag info">ปกติ</span></summary><div class="body">
+<p>มักมาจาก <code>Recoverable error 0030: Nothing to print</code> ของ output ที่ไม่มีข้อมูลรอบนั้น output อื่นยังถูกสร้างครบ เปิด <code>inspire-YYYYMMDD.log</code> ใน Inspire log dir แล้วค้นคำว่า <code>Error</code> ถ้ามีแค่ <code>Recoverable error</code> ถือว่าไม่มีปัญหา</p>
+</div></details>
+
+<details class="faq"><summary>ปุ่ม … ของ Outputs ไม่เปิดที่โฟลเดอร์ .job / ได้ path เต็มแทน <code>${path.jobConfig}</code><span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>Job-config dir ชี้ผิดโฟลเดอร์ แก้ใน Path ให้เป็นโฟลเดอร์ที่มีไฟล์ <code>.job</code> แล้วเลือกไฟล์ใหม่</p>
+</div></details>
+
+<details class="faq"><summary><code>has encrypted values but no secret key file was found</code><span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>config มีค่า <code>ENC2:</code> หรือ <code>ENC:</code> แต่ไม่พบ <code>secret.key</code> ข้าง config.yaml ให้นำ secret.key ตัวเดิมมาวาง ถ้า key หายถาวร ให้ลบค่า <code>ENC2:…</code> / <code>ENC:…</code> ในไฟล์ แล้วกรอกรหัสผ่านใหม่ใน GUI และ Save</p>
+</div></details>
+
+<details class="faq"><summary>ไม่เห็นปุ่มหรือฟีเจอร์ใหม่หลังอัปเดต<span class="tag info">build</span></summary><div class="body">
+<p>กำลังเปิด exe เวอร์ชันเก่าใน <code>dist\</code> (<code>run_gui.bat</code> เลือก exe ก่อนเสมอ) ให้รัน <code>build_exe.bat</code> ใหม่ หรือดาวน์โหลด zip เวอร์ชันล่าสุดจากหน้า Releases ของ GitHub</p>
+</div></details>
+
+<details class="faq"><summary>External Tools ไม่ถูกรัน<span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>ยังไม่ได้ติ๊ก <b>Enable External Tools</b> (ค่าเริ่มต้นปิด) log จะมีบรรทัด <code>External Tools are disabled - skipping N configured tool(s)</code></p>
+</div></details>
+
+<details class="faq"><summary>ข้อความใน log เป็นตัว <code>�</code><span class="tag info">encoding</span></summary><div class="body">
+<p>InspireCLI ส่งข้อความที่ไม่ตรงกับ code page ของ Windows โปรแกรมแทนด้วย <code>�</code> แทนการหยุดทำงาน ผลลัพธ์ไม่กระทบ ถ้าพบบ่อยแจ้งผู้ดูแลให้ปรับ encoding</p>
+</div></details>
+
+<details class="faq"><summary><code>Secret key must be exactly 16, 24, or 32 bytes</code><span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>เนื้อหาใน secret.key ยาวไม่ถูกต้อง (มีคนแก้ไฟล์) ใช้ไฟล์ key ตัวเดิม หรือลบไฟล์ทิ้งแล้วกรอกรหัสผ่านใหม่ให้โปรแกรมสร้าง key ให้</p>
+</div></details>
+
+<details class="faq"><summary>InspirePSCLI: <code>could not delete cache file … [WinError 32]</code><span class="tag cfg">ตั้งค่า</span></summary><div class="body">
+<p>workflow ยังเปิดค้างบน IPS และล็อกไฟล์ .tsd อยู่ เวอร์ชันนี้ปิด workflow บนทุก Formatter ให้ก่อนลบอยู่แล้ว ถ้ายังเกิด แปลว่ามี Formatter ที่ถูกเอาติ๊ก Use ออก หรือมีโปรแกรมอื่นเปิดไฟล์อยู่ ปิดเองได้ด้วย</p>
+<div class="code"><pre>InspirePSCLI.exe -s 127.0.0.1 -p 30354 -close "vcs:…/workflow.wfd"</pre></div>
+</div></details>
+
+<details class="faq"><summary>InspirePSCLI: เช็คว่างานยังรันอยู่บน server ไหม<span class="tag info">IPS</span></summary><div class="body">
+<p>ใช้ <code>InspirePSCLI.exe -s &lt;host&gt; -p &lt;port&gt; -api qallt</code> ทุก thread ควรเป็น <code>Idle.</code> ถ้ามี <code>Working</code> ค้าง ยกเลิกได้ด้วย <code>-api "abort &lt;job id&gt;"</code> (เลข job ดูจากบรรทัด <code>wfjrc N</code> ใน log)</p>
+</div></details>
+
+<details class="faq"><summary>เปิด GUI ไม่ขึ้น / ไม่มี module tkinter หรือ customtkinter<span class="tag info">Python</span></summary><div class="body">
+<p>ติดตั้ง Python จาก python.org แล้วรัน <code>pip install -r requirements.txt</code> หรือใช้ไฟล์ .exe แทน</p>
+<p>ตั้ง <code>"gui": "qt"</code> แล้วยังได้หน้าจอเดิม แปลว่ายังไม่มี Qt (PySide6) ในเครื่อง ให้รัน <code>pip install -r requirements.txt</code> ใหม่ (ดู <a href="#gui-choice">เลือกหน้าจอ Tk หรือ Qt</a>)</p>
+</div></details>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="pscli" data-title="InspirePSCLI และ Formatters">
+<h2><span class="num">16</span>InspirePSCLI และ Formatters (Inspire Production Server)</h2>
+<p class="lead">ตั้ง <b>Engine = InspirePSCLI</b> เพื่อส่งแต่ละ output ไปรันเป็นงานแยกบน Inspire Production Server (IPS) หลายเครื่อง/หลาย instance พร้อมกัน แทนการรัน InspireCLI ครั้งเดียวบนเครื่องนี้</p>
+
+<h3 id="pscli-choose">เลือก Engine ให้เหมาะกับงาน</h3>
+<p>การรันพร้อมกันช่วยได้ก็ต่อเมื่องานไม่ต้องรอกัน ถ้า workflow ต้องสร้าง DataCacher ก่อน งานอื่นต้องรอ cache อยู่ดี และถ้ามี cache หลายไฟล์ที่สร้างจากคนละ output การรู้ว่าจะเริ่มรันพร้อมกันได้เมื่อไรขึ้นกับวิธีเขียน workflow แต่ละตัว</p>
+<div class="table-wrap"><table>
+<thead><tr><th>ลักษณะงาน</th><th>Engine ที่แนะนำ</th><th>เหตุผล</th></tr></thead>
+<tbody>
+<tr><td>ข้อมูลชุดเดียวขนาดใหญ่ มี DataCacher หลายตัว</td><td><b>InspireCLI</b></td><td>ช่วงสร้าง cache รันพร้อมกันไม่ได้ เวลารวมใกล้กัน แต่ตั้งค่าง่ายกว่าและไม่ต้องตั้ง Wait (งาน KTC พ.ย. 2026 config เดียวกัน: InspireCLI 2:54, InspirePSCLI 2:52)</td></tr>
+<tr><td>งานเล็กหลาย output ที่ไม่ใช้ cache</td><td><b>InspirePSCLI</b></td><td>ทุก output รันพร้อมกันได้เต็มจำนวน thread</td></tr>
+<tr><td>Read sub folders หลายโฟลเดอร์ (ข้อมูลแยกกัน)</td><td><b>InspirePSCLI</b></td><td>แต่ละโฟลเดอร์เป็นอิสระต่อกัน</td></tr>
+<tr><td>มี IPS หลายเครื่อง</td><td><b>InspirePSCLI</b></td><td>กระจายงานไปทุกเครื่อง</td></tr>
+<tr><td>ต้องการ Stop / Job timeout ที่ยกเลิกงานบน server และผลแยกทีละ output</td><td><b>InspirePSCLI</b></td><td>InspireCLI รายงานผลรวมครั้งเดียว (error งานเดียว = Failed ทั้งรอบ)</td></tr>
+</tbody></table></div>
+<div class="callout info"><p>ถ้าใช้ InspirePSCLI กับงานที่มี DataCacher ให้ติ๊ก <a href="#cacher-wait">Wait</a> ที่ cache ที่ต้องมีก่อน และย้าย output ที่สร้าง cache ใหญ่ไปไว้แถวต้นๆ ถ้าไม่แน่ใจว่า output ไหนสร้าง cache ไหน ใช้ InspireCLI จะปลอดภัยกว่า</p></div>
+
+<h3 id="pscli-setup">สิ่งที่ต้องมีก่อน</h3>
+<ul>
+  <li>IPS ที่ติดตั้งแล้วอย่างน้อย 1 instance แต่ละ instance มี port ของตัวเอง ถ้าเปิด <code>-enablehttpconnections -httpport</code> ไว้ โปรแกรมจะเห็นจำนวน thread ที่ว่างผ่าน <code>/isready</code> และ <code>/metrics</code></li>
+  <li>การล็อกอิน ICM, branch และจำนวน thread ตั้งตอนติดตั้ง IPS (แยก DEV / TEST / PROD) โปรแกรมนี้ไม่ส่ง <code>-icm…</code> ให้ IPS</li>
+  <li>ทุก path ในคำสั่ง (input, output, ไฟล์ .job, cache) ต้องเปิดได้<b>จากเครื่อง IPS</b> ถ้า IPS อยู่คนละเครื่องให้ใช้ share drive</li>
+</ul>
+
+<h3 id="pscli-install">ติดตั้ง IPS เป็น Windows service</h3>
+<p>หนึ่งคำสั่งต่อหนึ่ง instance เปิด <b>Command Prompt แบบ Run as administrator</b> แล้วไปที่โฟลเดอร์ที่มี <code>InspireProductionServer.exe</code> (โฟลเดอร์ติดตั้ง Inspire Designer) ตัวอย่างนี้ติดตั้ง 2 instance บนเครื่อง DEV เครื่องเดียว</p>
+<div class="code"><pre>InspireProductionServer.exe -override_name "IPS-DEV-01" -p 30354 -threadcount 4 -enablehttpconnections -httpport 8080 -dir "D:\IPS\01" -icmaddress 10.0.0.10:30353 -icmuser icm_user -icmpassword &lt;รหัสผ่าน ICM&gt; -i
+InspireProductionServer.exe -override_name "IPS-DEV-02" -p 30355 -threadcount 4 -enablehttpconnections -httpport 8081 -dir "D:\IPS\02" -icmaddress 10.0.0.10:30353 -icmuser icm_user -icmpassword &lt;รหัสผ่าน ICM&gt; -i</pre></div>
+<div class="table-wrap"><table>
+<thead><tr><th>พารามิเตอร์</th><th>ความหมาย</th><th>ต้องไม่ซ้ำระหว่าง instance</th></tr></thead>
+<tbody>
+<tr><td><code>-override_name</code></td><td>ชื่อ instance / ชื่อ service ตั้งให้ตรงกับช่อง <b>name</b> ในส่วน Formatters จะอ่าน log ง่าย</td><td>ใช่</td></tr>
+<tr><td><code>-p</code></td><td>port ที่ InspirePSCLI ใช้ส่งงาน → ช่อง <b>Port</b></td><td>ใช่</td></tr>
+<tr><td><code>-threadcount</code></td><td>จำนวนงานที่ instance รันพร้อมกันได้ → ช่อง <b>Threads</b> (ใส่เท่ากัน)</td><td>–</td></tr>
+<tr><td><code>-enablehttpconnections -httpport</code></td><td>เปิดหน้า <code>/isready</code> และ <code>/metrics</code> ให้ปุ่ม Test เห็นจำนวน thread ที่ว่าง → ช่อง <b>HTTP</b></td><td>ใช่ (httpport)</td></tr>
+<tr><td><code>-dir</code></td><td>โฟลเดอร์ทำงานของ instance (ไฟล์ชั่วคราว, log) แยกโฟลเดอร์ต่อ instance</td><td>ใช่</td></tr>
+<tr><td><code>-icmaddress</code> / <code>-icmuser</code> / <code>-icmpassword</code></td><td>ICM ที่ instance ใช้เปิด workflow <code>vcs:</code> (ใช้ user ของสภาพแวดล้อมนั้น เช่น DEV)</td><td>–</td></tr>
+<tr><td><code>-i</code></td><td>ติดตั้งเป็น Windows service</td><td>–</td></tr>
+</tbody></table></div>
+<p>ตัวเลือกทั้งหมด (รวมการถอน service) ดูได้จาก <code>InspireProductionServer.exe -h</code></p>
+
+<h4>หลังติดตั้ง</h4>
+<ol class="steps">
+  <li>เปิด <b>services.msc</b> สั่ง Start service ของแต่ละ instance (ตั้ง Startup type เป็น Automatic ถ้าต้องการให้เริ่มเองหลัง restart เครื่อง)</li>
+  <li>เปิดเบราว์เซอร์ที่ <code>http://localhost:8080/isready</code> และ <code>:8081/isready</code> ถ้าพร้อมจะตอบ HTTP 200 (license และ ICM ใช้ได้)</li>
+  <li>ในโปรแกรมนี้ ส่วน Formatters เพิ่มแถวละ instance แล้วกด <b>Test</b></li>
+</ol>
+<div class="code"><pre>formatters:
+- name: IPS-DEV-01
+  host: 127.0.0.1      # IP ของเครื่อง IPS (127.0.0.1 = เครื่องเดียวกับโปรแกรมนี้)
+  port: 30354          # -p
+  httpPort: 8080       # -httpport
+  maxThreads: 4        # -threadcount
+- name: IPS-DEV-02
+  host: 127.0.0.1
+  port: 30355
+  httpPort: 8081
+  maxThreads: 4</pre></div>
+<div class="callout warn"><p><b>รหัสผ่าน ICM:</b> พิมพ์ในคำสั่งตอนติดตั้งเท่านั้น อย่าเก็บไว้ในไฟล์ .bat, คู่มือ หรือ git ถ้าใช้ PowerShell ให้ล้าง history หลังติดตั้ง (<code>Clear-History</code> และลบไฟล์ใน <code>(Get-PSReadLineOption).HistorySavePath</code>)</p></div>
+<div class="callout info"><p>หลาย instance บนเครื่องเดียวใช้ CPU, RAM และดิสก์ร่วมกัน รวม thread ทุก instance ไม่ควรเกินที่เครื่องรับไหว งานที่เปิดข้อมูลหลายล้าน records พร้อมกันหลายงานอาจทำให้ instance ล่ม (log ขึ้น <code>Lost connection to server</code>) ถ้าเห็นบ่อยให้ลด <code>-threadcount</code> / Threads ถ้า IPS อยู่คนละเครื่องกับโปรแกรมนี้ ต้องเปิด firewall ให้ port <code>-p</code> และ <code>-httpport</code></p></div>
+
+<h3 id="formatters">ส่วน Formatters</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>ช่อง</th><th>key ใน config.yaml</th><th>คำอธิบาย</th></tr></thead>
+<tbody>
+<tr><td>Use</td><td><code>formatters[].enabled</code></td><td>เอาติ๊กออกเพื่อพัก instance นั้นโดยไม่ต้องลบแถว</td></tr>
+<tr><td>name / host</td><td><code>name</code> / <code>host</code></td><td>ชื่อที่แสดงใน log (ห้ามซ้ำ) และ host name หรือ IP เท่านั้น ไม่ใส่ <code>http://</code> หรือ port</td></tr>
+<tr><td>Port</td><td><code>port</code></td><td>port ของ IPS (<code>-p</code>) ค่าเริ่มต้น 30354</td></tr>
+<tr><td>HTTP</td><td><code>httpPort</code></td><td><code>-httpport</code> ของ instance เว้นว่างได้ แต่จะรู้แค่ว่า server ตอบ ไม่รู้ว่าว่างกี่ thread</td></tr>
+<tr><td>Threads</td><td><code>maxThreads</code></td><td>จำนวนงานสูงสุดที่ส่งไปพร้อมกัน ควรเท่ากับ <code>-threadcount</code> (ค่าเริ่มต้น 4)</td></tr>
+<tr><td>Test</td><td>–</td><td>เช็คว่า instance พร้อมไหมและว่างกี่ thread ผลแสดงท้ายแถวและใน log</td></tr>
+<tr><td>Job timeout (min)</td><td><code>app.jobTimeoutMinutes</code></td><td>งานที่รันนานเกินนี้จะถูกยกเลิกบน server และนับเป็น Failed เว้นว่างหรือ 0 = ไม่จำกัด ตั้งให้นานกว่างานที่ใหญ่ที่สุดเสมอ</td></tr>
+</tbody></table></div>
+
+<h3>โปรแกรมส่งงานอย่างไร</h3>
+<ol class="steps">
+  <li><b>ปิด workflow ที่ค้างบนทุก Formatter</b>ก่อนลบไฟล์ cache ของ Cacher ที่ติ๊ก Clear (workflow ที่เปิดค้างจะล็อกไฟล์ .tsd ไว้)</li>
+  <li><b>เช็คแต่ละ Formatter</b>ตัวที่ไม่พร้อมจะไม่ถูกใช้ในรอบนี้ จำนวนงานที่ส่งได้ = Threads ลบ thread ที่คนอื่นใช้อยู่</li>
+  <li><b>ถ้าเปิด Cacher</b>รันทีละงานจนกว่าไฟล์ cache ของทุกแถวที่ติ๊ก <a href="#cacher-wait">Wait</a> จะมีครบ (ไม่ติ๊กเลย = ไฟล์แรก) กันหลายงานสร้างไฟล์เดียวกันพร้อมกัน (<code>0166 … cannot be created</code>)</li>
+  <li><b>แต่ละ Formatter รันงานแรกเดี่ยวๆ ก่อน</b>ให้ workflow เปิดเสร็จ แล้วจึงส่งงานเต็มจำนวน thread โดยเลือก Formatter ที่ว่างที่สุด</li>
+  <li><b>งานที่ server หลุด</b> (รวม <code>Lost connection to server</code>) ย้ายไปลองอีก Formatter หนึ่งครั้ง งานที่ชน cache ไม่ว่างจะรันใหม่ตอนท้าย โดยแต่ละ Formatter เริ่มทีละงานอีกครั้งก่อนส่งเต็มจำนวน</li>
+  <li><b>ปิด workflow</b>บน Formatter ที่ใช้ แล้วสรุปผลทีละ output พร้อมชื่อ Formatter</li>
+</ol>
+
+<div class="table-wrap"><table>
+<thead><tr><th>ผลของงาน</th><th>ความหมาย</th></tr></thead>
+<tbody>
+<tr><td><code>0 Success</code>, <code>2 / 2000 Warnings logged</code></td><td>สำเร็จ (มี warning ได้)</td></tr>
+<tr><td><code>3 Errors logged</code>, <code>1xxx</code>, <code>4000</code></td><td>งานล้มเหลว ดูบรรทัด <code>[ชื่อ Formatter] … error</code> ด้านบน</td></tr>
+<tr><td><code>3007 Aborted by user</code></td><td>กด Stop</td></tr>
+<tr><td><code>Timed out …</code></td><td>เกิน Job timeout งานถูกยกเลิกบน server</td></tr>
+<tr><td><code>Not run - no Formatter was available</code></td><td>ไม่มี Formatter พร้อมใช้ กด Test เพื่อตรวจ</td></tr>
+</tbody></table></div>
+<p>ผลของงานอ่านจากคำตอบของ server (<code>ok;finished;&lt;code&gt;</code>) ถ้า PSCLI client จบด้วย exit code อื่นหลังจากนั้น (เช่น <code>Cannot save log into file …default.log</code>) จะใช้ผลของ server</p>
+
+<div class="callout info"><p>ต่างจาก InspireCLI: แต่ละ output เป็นงานแยก จึงรู้ผลทีละ output, <code>-tempdir</code> ถูกตัดออก (IPS ใช้โฟลเดอร์ทำงานของตัวเอง) และไม่มีไฟล์ batch ทุกบรรทัดใน log มี <code>[ชื่อ Formatter]</code> นำหน้า</p></div>
+<div class="callout warn"><p>ถ้าใส่ Threads มากกว่า 1 งานที่ส่งพร้อมกันบน instance เดียวอาจทำให้ IPS เปิด workflow เพิ่มอีกชุด ซึ่งใช้เวลาหลายสิบวินาทีถึงนาทีต่อครั้งสำหรับ workflow ใหญ่ ถ้าเห็นงานเล็กใช้เวลานานผิดปกติให้ลองลด Threads</p></div>
+</section>
+
+<!-- =============================================================== -->
+<section class="doc" id="files" data-title="ไฟล์ที่เกี่ยวข้อง">
+<h2><span class="num">17</span>ไฟล์ที่เกี่ยวข้อง</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>ไฟล์</th><th>หน้าที่</th><th>เก็บใน git?</th></tr></thead>
+<tbody>
+<tr><td><code>config\config.yaml</code></td><td>ค่าตั้งของเครื่องนี้</td><td>ไม่ (ใช้ <code>config.example.yaml</code> แทน)</td></tr>
+<tr><td><code>config\secret.key</code></td><td>key ถอดรหัสรหัสผ่าน</td><td><b>ห้าม</b></td></tr>
+<tr><td><code>job-config\*.job</code></td><td>ค่าตั้งของแต่ละ output สำหรับ InspireCLI</td><td>ใช่</td></tr>
+<tr><td><code>&lt;Inspire log dir&gt;\generate_*.log</code></td><td>log ของแต่ละรอบ Generate</td><td>ไม่</td></tr>
+<tr><td><code>app_state.json</code></td><td>เลือกหน้าจอ (<code>"gui"</code>: <code>"tk"</code> / <code>"qt"</code>) จำไฟล์ config ล่าสุดและหัวข้อที่พับไว้</td><td>ไม่</td></tr>
+<tr><td><code>manual\index.html</code></td><td>คู่มือนี้</td><td>ใช่</td></tr>
+</tbody></table></div>
+</section>
+
+<div class="card no-result" id="noResult">ไม่พบหัวข้อที่ตรงกับคำค้น ลองคำอื่น เช่น <code>Job-config</code>, <code>secret</code>, <code>exit code</code></div>
+
+<footer>Inspire CLI Generator · คู่มือเวอร์ชัน 1.17.1 (25 พ.ย. 2026) · ภาพประกอบใช้ข้อมูลตัวอย่าง ไม่ใช่ค่าจริงของระบบ</footer>
+</main>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="ภาพขยาย"><img alt=""></div>
+<button class="iconbtn totop" id="toTop" aria-label="กลับขึ้นด้านบน">↑ บนสุด</button>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  // ---------- theme (per-viewer preference; storage may be unavailable) ----------
+  const root = document.documentElement;
+  const store = { get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } } };
+  const saved = store.get("manual-theme");
+  if (saved === "light" || saved === "dark") root.dataset.theme = saved;
+  $("#themeBtn").addEventListener("click", () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = dark ? "light" : "dark";
+    store.set("manual-theme", root.dataset.theme);
+  });
+
+  // ---------- table of contents + scrollspy ----------
+  const sections = $$("section.doc");
+  const tocList = $("#tocList");
+  sections.forEach((sec) => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = "#" + sec.id;
+    a.textContent = sec.querySelector("h2 .num").textContent + ". " + sec.dataset.title;
+    li.appendChild(a); tocList.appendChild(li);
+    $$("h3[id]", sec).forEach((h) => {
+      const sli = document.createElement("li"); sli.className = "sub";
+      const sa = document.createElement("a"); sa.href = "#" + h.id; sa.textContent = h.textContent;
+      sli.appendChild(sa); tocList.appendChild(sli);
+    });
+  });
+  const tocLinks = $$("a", tocList);
+  const spy = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      tocLinks.forEach((l) => l.classList.toggle("active", l.getAttribute("href") === "#" + en.target.id));
+    });
+  }, { rootMargin: "-80px 0px -70% 0px" });
+  sections.forEach((s) => spy.observe(s));
+
+  const toc = $("#toc"), menuBtn = $("#menuBtn");
+  menuBtn.addEventListener("click", () => {
+    const open = toc.classList.toggle("open");
+    menuBtn.setAttribute("aria-expanded", String(open));
+  });
+  tocList.addEventListener("click", (e) => { if (e.target.tagName === "A") { toc.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false"); } });
+
+  // ---------- search (text only - never innerHTML with user input) ----------
+  const q = $("#q"), qcount = $("#qcount"), noResult = $("#noResult");
+  function clearMarks() {
+    $$("mark.hit").forEach((m) => { const t = document.createTextNode(m.textContent); m.replaceWith(t); t.parentNode.normalize(); });
+  }
+  function markIn(node, term) {
+    let hits = 0;
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.parentElement.closest("script,style,.tip") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
+    });
+    const texts = []; while (walker.nextNode()) texts.push(walker.currentNode);
+    texts.forEach((t) => {
+      const lower = t.nodeValue.toLowerCase(); let idx = lower.indexOf(term); if (idx < 0) return;
+      const frag = document.createDocumentFragment(); let last = 0;
+      while (idx >= 0) {
+        frag.appendChild(document.createTextNode(t.nodeValue.slice(last, idx)));
+        const m = document.createElement("mark"); m.className = "hit"; m.textContent = t.nodeValue.slice(idx, idx + term.length);
+        frag.appendChild(m); hits++; last = idx + term.length; idx = lower.indexOf(term, last);
+      }
+      frag.appendChild(document.createTextNode(t.nodeValue.slice(last)));
+      t.replaceWith(frag);
+    });
+    return hits;
+  }
+  let timer;
+  q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(runSearch, 150); });
+  function runSearch() {
+    clearMarks();
+    const term = q.value.trim().toLowerCase();
+    if (!term) { sections.forEach((s) => s.classList.remove("dim")); qcount.textContent = ""; noResult.style.display = "none"; return; }
+    let total = 0, shown = 0;
+    sections.forEach((s) => {
+      const n = markIn(s, term); total += n;
+      s.classList.toggle("dim", n === 0); if (n) { shown++; $$("details.faq", s).forEach((d) => { if (d.querySelector("mark.hit")) d.open = true; }); }
+    });
+    qcount.textContent = total ? total + " ที่" : "0";
+    noResult.style.display = shown ? "none" : "block";
+    const first = $("mark.hit"); if (first) first.scrollIntoView({ block: "center" });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+    if (e.key === "Escape") { if (lightbox.classList.contains("open")) closeLightbox(); else if (document.activeElement === q) { q.value = ""; runSearch(); q.blur(); } }
+  });
+
+  // ---------- hotspots: legend <-> marker linking ----------
+  $$("figure.shot").forEach((fig) => {
+    const markers = $$(".hs", fig), items = $$(".legend li", fig);
+    const set = (i, on) => { markers[i] && markers[i].classList.toggle("on", on); items[i] && items[i].classList.toggle("on", on); };
+    items.forEach((li, i) => {
+      li.addEventListener("mouseenter", () => set(i, true));
+      li.addEventListener("mouseleave", () => set(i, false));
+      li.addEventListener("click", () => { markers[i].focus(); markers[i].scrollIntoView({ block: "center", behavior: "smooth" }); });
+    });
+    markers.forEach((m, i) => {
+      m.addEventListener("mouseenter", () => set(i, true));
+      m.addEventListener("mouseleave", () => set(i, false));
+      m.addEventListener("click", (e) => { e.stopPropagation(); const on = !m.classList.contains("on"); markers.forEach((_, j) => set(j, false)); set(i, on); });
+    });
+  });
+
+  // ---------- lightbox ----------
+  const lightbox = $("#lightbox"), lbImg = $("#lightbox img");
+  let lastFocus = null;
+  function closeLightbox() { lightbox.classList.remove("open"); if (lastFocus) lastFocus.focus(); }
+  $$(".shot-frame img").forEach((img) => {
+    img.tabIndex = 0;
+    const open = () => { lastFocus = img; lbImg.src = img.src; lbImg.alt = img.alt; lightbox.classList.add("open"); };
+    img.addEventListener("click", open);
+    img.addEventListener("keydown", (e) => { if (e.key === "Enter") open(); });
+  });
+  lightbox.addEventListener("click", closeLightbox);
+
+  // ---------- tabs ----------
+  $$("[data-tabs]").forEach((tabs) => {
+    const tabBtns = $$('[role="tab"]', tabs);
+    const select = (btn) => {
+      tabBtns.forEach((b) => { const on = b === btn; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+        $("#" + b.getAttribute("aria-controls")).hidden = !on; });
+      btn.focus();
+    };
+    tabBtns.forEach((b, i) => {
+      b.addEventListener("click", () => select(b));
+      b.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") select(tabBtns[(i + 1) % tabBtns.length]);
+        if (e.key === "ArrowLeft") select(tabBtns[(i - 1 + tabBtns.length) % tabBtns.length]);
+      });
+    });
+  });
+
+  // ---------- copy buttons ----------
+  $$(".code").forEach((block) => {
+    const btn = document.createElement("button"); btn.className = "copy"; btn.type = "button"; btn.textContent = "คัดลอก";
+    btn.addEventListener("click", async () => {
+      const text = block.querySelector("pre").innerText;
+      try { await navigator.clipboard.writeText(text); btn.textContent = "คัดลอกแล้ว ✓"; }
+      catch (e) {
+        const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); btn.textContent = "คัดลอกแล้ว ✓"; } catch (err) { btn.textContent = "คัดลอกไม่ได้"; }
+        ta.remove();
+      }
+      setTimeout(() => { btn.textContent = "คัดลอก"; }, 1600);
+    });
+    block.appendChild(btn);
+  });
+
+  // ---------- back to top ----------
+  const toTop = $("#toTop");
+  addEventListener("scroll", () => toTop.classList.toggle("show", scrollY > 600), { passive: true });
+  toTop.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" }));
+})();
+</script>
+</body>
+</html>

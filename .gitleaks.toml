@@ -1,0 +1,27 @@
+# gitleaks config - auto-loaded by `gitleaks` (pre-commit hook and CI) from the repo root.
+title = "inspire-cli-generator"
+
+[extend]
+useDefault = true
+
+# The default ruleset does NOT catch `password: <plaintext>` in config.yaml.
+# Allowed values: empty, ENC:<iv>:<ciphertext> (encrypted by the GUI), or a CHANGE_ME placeholder.
+[[rules]]
+id = "yaml-plaintext-password"
+description = "Plaintext password in a YAML config - must be empty or ENC:... (encrypted)"
+path = '''(?i)\.ya?ml$'''
+regex = '''(?im)^\s*[a-z_]*password\s*:\s*['"]?([^'"\s#][^'"\r\n#]*?)['"]?\s*(?:#.*)?$'''
+secretGroup = 1
+keywords = ["password"]
+
+  [rules.allowlist]
+  regexes = ['''^ENC:''', '''^CHANGE_ME$''']
+
+# Known false positives of the default `generic-api-key` rule.
+[allowlist]
+description = "Test fixtures and Inspire job-file XML attributes"
+# Inspire .job printer settings: <Key Name="..."> / PpdKey="..." are PPD option names, not secrets.
+regexTarget = "match"
+regexes = ['''(?:Key Name|PpdKey)\s*=\s*"''']
+# Unit-test fixture keys (e.g. "0123456789abcdef") - never real credentials.
+paths = ['''^tests/test_[a-z_]+\.py$''']

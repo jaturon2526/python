@@ -1,0 +1,56 @@
+---
+# Template for config/config.yaml (the real file is git-ignored).
+#   copy config\config.example.yaml config\config.yaml   (Windows)
+#   cp   config/config.example.yaml config/config.yaml   (POSIX)
+# Then fill in real values - or open it in the GUI and press Save Config:
+# icm.password / database.password are encrypted (ENC:...) on save, using a
+# secret.key generated next to config.yaml. Never commit config.yaml or secret.key.
+settings:
+  enabled: true
+  inspireLog: C:/InspireCliGenerator/logs
+  commandLine: C:/InspireCliGenerator/working/commands.txt
+  temp: C:/InspireCliGenerator/working
+  template: vcs://Work/PATH/TO/TEMPLATE.wfd
+tools:
+  inspireCLI: C:/Program Files/Quadient/Inspire Designer 14.0/InspireCLI.exe
+app:
+  defaultProcessType: InspireCLI
+  encoding: UTF-8
+path:
+  input: C:/InspireCliGenerator/input
+  readSubFolders: false
+  output: C:/InspireCliGenerator/output
+  jobConfig: C:/InspireCliGenerator/job-config
+database:
+  driver: ODBC Driver 17 for SQL Server
+  server: CHANGE_ME
+  db: CHANGE_ME
+  user: CHANGE_ME          # use a least-privilege login, never 'sa'
+  password: ''             # encrypted automatically by the GUI on save
+icm:
+  useIcm: true
+  server: CHANGE_ME
+  user: CHANGE_ME
+  password: ''             # encrypted automatically by the GUI on save
+  approvalState: ''
+  preferredBranches: Main
+parameters:
+  inputs:
+    PostFunction: vcs://Work/FUNCTION-GMC/PostFunction.txt
+    OMRFunction: vcs://Work/FUNCTION-GMC/OMR Function.txt
+  paramInputs:
+  - moduleName: ParamInput1
+    command: InputPath
+    value: ${path.input}
+  - moduleName: ParamInput1
+    command: OutputPath
+    value: ${path.output}
+  outputs:
+  - moduleName: AllOutput
+    config: ${path.jobConfig}/GenFile.job
+    fileType: PDF
+    filename: '%f.%e'
+# Arbitrary commands run (via the OS shell) after InspireCLI finishes.
+# Keep disabled unless you need it - anyone who can edit this file can run commands.
+externalToolsEnabled: false
+externalTools: []
