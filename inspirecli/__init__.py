@@ -8,4 +8,4 @@ and runs them, with both a CLI mode and a desktop GUI.
 # About dialog, logged by the CLI, and stamped into the .exe's file
 # properties by build_exe.spec. CI refuses a release tag vX.Y.Z that doesn't
 # match it - bump this together with the tag.
-__version__ = "1.18.0"
+__version__ = "1.18.1"
