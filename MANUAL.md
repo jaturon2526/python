@@ -483,4 +483,9 @@ InspireCLI จริงจบด้วย exit code 0 ถ้ามี error ร�
   ไม่มี Address/Token ของ Quadient Cloud แล้ว (ใส่ของตัวเองก่อนใช้) เปิด Dependabot และ CodeQL สแกนช่องโหว่
   ตัวโปรแกรมเหมือน 1.17.1 ทุกอย่าง
 
+- **1.18.0 — Paste command และ CLI ต้องระบุ config** External Tools มีปุ่ม Paste command แปลงคำสั่ง
+  PowerShell / cmd ที่ copy มาเป็น Path + Arguments ให้ (ทั้งสองหน้าจอ) ปุ่ม Stop หยุด External Tools
+  ที่กำลังรันได้แล้ว CLI ต้องระบุ path ของ config.yaml ทุกครั้ง ถ้าไม่ระบุจะแจ้ง error (exit code 2)
+  แทนการหา config.yaml เอง
+
 ถ้ามีการแก้ไขเพิ่มเติมหลังจากนี้ ควรเพิ่มรายการใหม่ต่อท้ายลิสต์นี้ไว้เรื่อยๆ เพื่อให้คู่มือตรงกับโค้ดจริงเสมอ
