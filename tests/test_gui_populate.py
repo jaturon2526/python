@@ -265,3 +265,34 @@ def test_editor_load_removes_every_old_row(editor, empty):
     getattr(gui_editors, editor).load(fake, empty)
     assert fake.rows == []
     assert sorted(fake.removed) == ["a", "b", "c"]
+
+
+class _ToolsFake:
+    def __init__(self, clipboard):
+        self.clipboard = clipboard
+        self.added = []
+
+    def clipboard_get(self):
+        if self.clipboard is None:
+            raise gui_editors.tk.TclError("CLIPBOARD selection doesn't exist")
+        return self.clipboard
+
+    def add_row(self, path="", arguments="", timeout_seconds=None):
+        self.added.append((path, arguments))
+
+
+def test_tk_external_tools_paste_command():
+    fake = _ToolsFake("& 'C:\\t\\x.exe' split `\n  -i 'D:\\a b'")
+    with patch.object(gui_editors.messagebox, "showwarning") as warn:
+        gui_editors.ExternalToolsEditor.paste_command(fake)
+    assert fake.added == [("C:\\t\\x.exe", 'split -i "D:\\a b"')]
+    warn.assert_not_called()
+
+
+@pytest.mark.parametrize("clipboard, words", [(None, "empty"), ("& a.exe\n& b.exe", "more than one")])
+def test_tk_external_tools_paste_command_reports_errors(clipboard, words):
+    fake = _ToolsFake(clipboard)
+    with patch.object(gui_editors.messagebox, "showwarning") as warn:
+        gui_editors.ExternalToolsEditor.paste_command(fake)
+    assert fake.added == []
+    assert words in warn.call_args.args[1]

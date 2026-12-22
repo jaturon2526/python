@@ -14,12 +14,13 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import customtkinter as ctk
 import tkinter as tk
-from tkinter import filedialog
+from tkinter import filedialog, messagebox
 
 from .config_loader import to_placeholder_path
 from .gui_combobox import SearchableComboBox
 from .gui_widgets import ALL_FILES, attach_entry_context_menu
 from .output_file_type import file_types_for_output_kind, is_data_output_type
+from .ui_core.command_line import PASTE_COMMAND_TEXT, PASTE_COMMAND_TITLE, PasteCommandError, parse_pasted_command
 from .ui_core.display import (
     CODEC_CHOICES,
     FILE_TYPE_CHOICES,
@@ -771,7 +772,28 @@ class ExternalToolsEditor(ctk.CTkFrame):
         # stays on, so this baseline is ignored the moment any real row is
         # added - it only matters for the empty state.
         self.rows_frame.pack(fill="x", expand=True)
-        ctk.CTkButton(self, text="+ Add tool", width=120, command=self.add_row).pack(anchor="w", pady=(6, 0))
+        buttons = ctk.CTkFrame(self, fg_color="transparent")
+        buttons.pack(anchor="w", pady=(6, 0))
+        ctk.CTkButton(buttons, text="+ Add tool", width=120, command=self.add_row).pack(side="left")
+        ctk.CTkButton(buttons, text=PASTE_COMMAND_TEXT, width=130, command=self.paste_command).pack(
+            side="left", padx=(6, 0)
+        )
+
+    def paste_command(self) -> None:
+        """Adds a row from a PowerShell / cmd command on the clipboard
+        (`ui_core.command_line`)."""
+        try:
+            text = self.clipboard_get()
+        except tk.TclError:  # empty clipboard, or not text
+            text = ""
+        try:
+            pasted = parse_pasted_command(text)
+        except PasteCommandError as e:
+            messagebox.showwarning(PASTE_COMMAND_TITLE, str(e), parent=self)
+            return
+        self.add_row(pasted.path, pasted.arguments)
+        if pasted.warnings:
+            messagebox.showwarning(PASTE_COMMAND_TITLE, "\n\n".join(pasted.warnings), parent=self)
 
     def add_row(self, path: str = "", arguments: str = "", timeout_seconds: Optional[float] = None) -> None:
         row_frame = ctk.CTkFrame(self.rows_frame, fg_color="transparent")

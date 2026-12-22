@@ -34,6 +34,7 @@ so the two cannot disagree:
 | `session.py` | Generate, Read from .wfd, Formatter Test - worker-thread safe, never touch widgets |
 | `display.py` | log colours / highlights, dropdown filtering, file type / codec choices, row -> YAML helpers (`inputs_to_dict`, `cacher_to_dict`, `output_to_dict`, `external_tool_to_dict`, `param_input_to_dict`, `formatter_row_to_dict`), `ParamChoices` |
 | `icons.py` | header button icons and the program icon (Pillow) |
+| `command_line.py` | External Tools "Paste command": a PowerShell / cmd command -> `path` + cmd.exe-quoted `arguments` |
 
 Where the same thing lives in each window:
 

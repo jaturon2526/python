@@ -497,3 +497,25 @@ def test_job_config_picker_writes_the_placeholder(qapp, tmp_path, monkeypatch):
     editor.pick_job_config(row)
     assert starts == [str(jobs)]
     assert row.config.text() == "${path.jobConfig}/gen-pdf.job"
+
+
+def test_external_tools_paste_command_adds_a_row(qapp, monkeypatch):
+    editor = ExternalToolsEditor()
+    assert editor.paste_button.text() == "Paste command"
+    QApplication.clipboard().setText("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n& 'C:\\t\\x.exe' split `\n  -i 'D:\\a b'\n")
+    editor.paste_command()
+    assert editor.to_list() == [{"path": "C:\\t\\x.exe", "arguments": 'split -i "D:\\a b"'}]
+
+
+def test_external_tools_paste_command_reports_what_it_cannot_read(qapp, monkeypatch):
+    shown = []
+    monkeypatch.setattr("inspirecli.gui_qt.editors.QMessageBox.warning", lambda _p, _t, text: shown.append(text))
+    editor = ExternalToolsEditor()
+    QApplication.clipboard().setText("& a.exe\n& b.exe")
+    editor.paste_command()
+    assert editor.rows == []
+    assert "more than one" in shown[0]
+    QApplication.clipboard().setText("& a.exe -o $env:TEMP")
+    editor.paste_command()
+    assert editor.to_list() == [{"path": "a.exe", "arguments": "-o $env:TEMP"}]
+    assert "variable" in shown[1]

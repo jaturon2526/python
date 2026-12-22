@@ -14,12 +14,14 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMenu,
+    QMessageBox,
     QPushButton,
     QSizePolicy,
     QToolButton,
@@ -29,6 +31,13 @@ from PySide6.QtWidgets import (
 
 from ..config_loader import to_placeholder_path
 from ..output_file_type import is_data_output_type
+from ..ui_core.command_line import (
+    PASTE_COMMAND_TEXT,
+    PASTE_COMMAND_TIP,
+    PASTE_COMMAND_TITLE,
+    PasteCommandError,
+    parse_pasted_command,
+)
 from ..ui_core.display import (
     CODEC_CHOICES,
     NO_CODEC,
@@ -98,7 +107,11 @@ class RowListEditor(QWidget):
         self.add_button.setProperty("primary", True)
         self.add_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add_button.clicked.connect(lambda: self.add_row())
-        layout.addWidget(self.add_button, 0, Qt.AlignmentFlag.AlignLeft)
+        # A subclass may add its own buttons after "+ Add ..." (External Tools: Paste command).
+        self.buttons_layout = QHBoxLayout()
+        self.buttons_layout.addWidget(self.add_button)
+        self.buttons_layout.addStretch(1)
+        layout.addLayout(self.buttons_layout)
 
     def add_row(self, *values: Any) -> QWidget:
         row = self._build_row(*values)
@@ -243,6 +256,26 @@ class ExternalToolsEditor(RowListEditor):
     after generation, in the order shown."""
 
     ADD_TEXT = "+ Add tool"
+
+    def __init__(self, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.paste_button = QPushButton(PASTE_COMMAND_TEXT)
+        self.paste_button.setToolTip(PASTE_COMMAND_TIP)
+        self.paste_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.paste_button.clicked.connect(self.paste_command)
+        self.buttons_layout.insertWidget(1, self.paste_button)
+
+    def paste_command(self) -> None:
+        """Adds a row from a PowerShell / cmd command on the clipboard
+        (`ui_core.command_line`)."""
+        try:
+            pasted = parse_pasted_command(QApplication.clipboard().text())
+        except PasteCommandError as e:
+            QMessageBox.warning(self, PASTE_COMMAND_TITLE, str(e))
+            return
+        self.add_row(pasted.path, pasted.arguments)
+        if pasted.warnings:
+            QMessageBox.warning(self, PASTE_COMMAND_TITLE, "\n\n".join(pasted.warnings))
 
     def _build_row(self, path: str = "", arguments: str = "", timeout_seconds: Optional[float] = None) -> QWidget:
         return _ToolRow(self, path, arguments, timeout_seconds)

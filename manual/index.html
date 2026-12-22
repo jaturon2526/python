@@ -553,6 +553,21 @@ python main.py</pre></div>
   <li><b>timeout</b> เว้นว่าง = รอจนเสร็จ ถ้าใส่ค่า เมื่อครบเวลาโปรแกรมจะหยุดทั้ง process tree</li>
   <li>ไม่ติ๊ก <b>Enable InspireCLI generation</b> ใน Settings ได้ ถ้าต้องการรันแค่ External Tools</li>
 </ul>
+<h3>Paste command: เพิ่ม tool จากคำสั่งที่ทดสอบใน PowerShell แล้ว</h3>
+<p>copy คำสั่งทั้งก้อน (หลายบรรทัดได้) แล้วกด <b>Paste command</b> ใต้รายการ โปรแกรมจะเพิ่มแถวใหม่ แยก path ของโปรแกรมใส่ช่อง Path และแปลงที่เหลือเป็น Arguments ที่ <code>cmd.exe</code> รันได้ เช่น</p>
+<div class="code"><pre>[Console]::OutputEncoding = [Text.Encoding]::UTF8
+&amp; 'C:\tools\itext-utils\itext-utils.exe' split `
+  -i "D:\documents\input folder" --file-pattern "WELCOME_*.pdf" `
+  --match '(?&lt;!\d)\d{3}-?\d{5}(?!\d)' --strip "-" --compress</pre></div>
+<p>ได้ Path = <code>C:\tools\itext-utils\itext-utils.exe</code> และ Arguments =</p>
+<div class="code"><pre>split -i "D:\documents\input folder" --file-pattern WELCOME_*.pdf --match "(?&lt;!\d)\d{3}-?\d{5}(?!\d)" --strip - --compress</pre></div>
+<ul>
+  <li>รวมบรรทัดที่ต่อด้วย <code>`</code> (PowerShell) หรือ <code>^</code> (cmd) ให้เป็นบรรทัดเดียว ตัด <code>&amp;</code> และบรรทัด <code>[Console]::OutputEncoding</code> / <code>chcp</code> ออก (log อ่าน UTF-8 ได้อยู่แล้ว)</li>
+  <li>เปลี่ยน <code>'...'</code> เป็น <code>"..."</code> และใส่ quote ให้ค่าที่มีช่องว่างหรือ <code>&lt; &gt; | &amp; ^</code> โปรแกรมจึงได้ค่าเดียวกับตอนรันใน PowerShell รวมภาษาไทยด้วย</li>
+  <li>ใช้ placeholder ของ config ในคำสั่งได้ เช่น <code>-i "${path.input}"</code> โปรแกรมเก็บไว้ในเครื่องหมาย quote และแทนค่าจริงตอน Generate (ใช้ได้กับ Read sub folders ด้วย) ค่า path ใน config ไม่ควรลงท้ายด้วย <code>\</code></li>
+  <li>วางได้ทีละ 1 คำสั่งต่อ 1 แถว ถ้ามีหลายคำสั่งหรือต่อกันด้วย <code>|</code> / <code>;</code> จะแจ้งเตือนและไม่เพิ่มแถว</li>
+  <li>ถ้าในคำสั่งมีตัวแปร PowerShell (<code>$env:TEMP</code>, <code>$x</code>) หรือ <code>%</code> จะแจ้งให้ตรวจ เพราะ <code>cmd.exe</code> ไม่รู้จักตัวแปร PowerShell และอ่าน <code>%NAME%</code> เป็นตัวแปรของตัวเอง</li>
+</ul>
 <div class="callout danger"><p>คำสั่งรันผ่าน shell ของ Windows (<code>cmd.exe</code>) ด้วยสิทธิ์ของผู้ใช้ ใครแก้ <code>config.yaml</code> ได้ก็สั่งรันคำสั่งได้ ใช้เฉพาะคำสั่งที่เชื่อถือได้</p></div>
 </section>
 
@@ -578,6 +593,7 @@ python main.py</pre></div>
 <p>อยู่ข้างปุ่ม Generate กดได้เฉพาะระหว่างรัน และถามยืนยันก่อน เมื่อกดแล้ว:</p>
 <ul>
   <li>output ที่ยังไม่เริ่มจะถูกข้าม และ<b>ไม่รัน External Tools</b></li>
+  <li>ถ้ากดตอน External Tools กำลังรัน โปรแกรมจะหยุด tool ที่รันอยู่ (ทั้ง process tree) และไม่รัน tool ที่เหลือ log แสดง <code>External Tools stopped - N tool(s) not run.</code></li>
   <li><b>InspireCLI</b>: process บนเครื่องนี้ถูกปิดทันที</li>
   <li><b>InspirePSCLI</b>: งานที่กำลังรันบน Formatter ถูกยกเลิกบน server ด้วย (log ขึ้น <code>abort job N on the server: ok;</code>)</li>
   <li>สรุปผลแยกบรรทัด <code>Stopped: N</code> ออกจาก <code>Failed</code></li>
@@ -593,7 +609,6 @@ python main.py</pre></div>
 <div class="table-wrap"><table>
 <thead><tr><th>ข้อความท้าย log</th><th>ความหมาย</th></tr></thead>
 <tbody>
-  <li>ถ้ากดตอน External Tools กำลังรัน โปรแกรมจะหยุด tool ที่รันอยู่ (ทั้ง process tree) และไม่รัน tool ที่เหลือ log แสดง <code>External Tools stopped - N tool(s) not run.</code></li>
 <tr><td><code>✓ Generation completed successfully!</code></td><td>สร้างคำสั่งครบและ InspireCLI จบด้วย exit code 0</td></tr>
 <tr><td><code>Run log: D:\logs\generate_….log</code></td><td>ไฟล์ log ของรอบนี้ (อยู่ใน Inspire log dir) ส่งไฟล์นี้แทนการคัดลอกจากหน้าจอได้</td></tr>
 <tr><td><code>Stopped: N</code> / <code>⏹ Stopped</code></td><td>กด Stop ระหว่างรัน output N งานไม่ได้รันหรือถูกยกเลิก ไม่นับเป็น Failed</td></tr>
@@ -614,6 +629,7 @@ python main.py</pre></div>
 <div class="code"><pre>python main.py config\config.yaml</pre></div>
 <ul>
   <li>หรือใช้ <code>run_inspirecli.bat</code> ซึ่งเลือก exe ให้เองและเขียนผลลง <code>execution_log.txt</code></li>
+  <li>ต้องระบุ path ของไฟล์ config ทุกครั้ง ถ้าไม่ระบุจะแจ้ง <code>No configuration file given</code> (exit code 2) ถ้าไม่มีไฟล์นั้นจะแจ้ง <code>Failed to load configuration: file not found</code> (exit code 1) โปรแกรมจะไม่ไปหา config.yaml ที่อื่นมาใช้แทน</li>
   <li>exit code <b>0</b> = สำเร็จ, ค่าอื่น = มีปัญหา ใช้เป็นเงื่อนไขใน Task Scheduler ได้</li>
   <li><code>secret.key</code> ถูกหาให้อัตโนมัติจากโฟลเดอร์เดียวกับ config.yaml</li>
 </ul>
@@ -630,7 +646,6 @@ python main.py</pre></div>
 <h2><span class="num">14</span>Placeholder <code>${…}</code></h2>
 <p>อ้างถึงค่าอื่นในไฟล์เดียวกันได้ด้วย <code>${ส่วน.ชื่อ}</code> โปรแกรมแทนค่าตอน Generate และตอน Read ส่วนในไฟล์ยังเก็บเป็นข้อความเดิม แก้ที่เดียวได้หลายจุด</p>
 <div class="table-wrap"><table>
-  <li>ต้องระบุ path ของไฟล์ config ทุกครั้ง ถ้าไม่ระบุจะแจ้ง <code>No configuration file given</code> (exit code 2) ถ้าไม่มีไฟล์นั้นจะแจ้ง <code>Failed to load configuration: file not found</code> (exit code 1) โปรแกรมจะไม่ไปหา config.yaml ที่อื่นมาใช้แทน</li>
 <thead><tr><th>Placeholder</th><th>มาจาก</th></tr></thead>
 <tbody>
 <tr><td><code>${path.input}</code></td><td>Input dir (หรือโฟลเดอร์ย่อยเมื่อเปิด Read sub folders)</td></tr>
