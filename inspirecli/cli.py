@@ -1,6 +1,6 @@
 """Port of `Main.kt` - CLI entry point.
 
-Usage: `python main.py [path/to/config.yaml]`   (`--version` prints the version)
+Usage: `python main.py path/to/config.yaml`   (`--version` prints the version)
 
 Straight port of the original Groovy `Main.groovy` / Kotlin `Main.kt`:
 
@@ -10,23 +10,25 @@ Straight port of the original Groovy `Main.groovy` / Kotlin `Main.kt`:
    the `-multiple` batch file.
 3. Invoke InspireCLI against that batch file.
 
-The config path argument is optional - when omitted, the same fallback search
-`config_loader.resolve_config_file` uses runs (config/config.yaml, then
-config.yaml, in the current directory), same as the Kotlin version, so existing
-`run_inspirecli.bat` / `.sh` invocations keep working unchanged.
+The config path argument is required, and it must be an existing file. There
+is no fallback search (the GUI's `config_loader.resolve_config_file`): an
+unattended run must never pick up a different config.yaml than the one it was
+given - it reports an error instead.
 """
 
 from __future__ import annotations
 
 import logging
 import sys
+from pathlib import Path
 from typing import List, Optional
 
 from . import __version__
-from .config_loader import ConfigNotFoundError, resolve_config_file
 from .runner import generate
 
 log = logging.getLogger("Main")
+
+USAGE = "Usage: InspireCliGenerator-cli.exe <path\\to\\config.yaml>  (or: python main.py <path\\to\\config.yaml>)"
 
 
 def _configure_logging() -> None:
@@ -55,22 +57,20 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"Inspire CLI Generator {__version__}")
         return 0
     log.info("Inspire CLI Generator v%s", __version__)
-    explicit_path = argv[0] if argv else None
+    if not argv or not argv[0].strip():
+        log.error("No configuration file given. %s", USAGE)
+        return 2
 
-    try:
-        config_file = resolve_config_file(explicit_path)
-        log.info("Using configuration file: %s", config_file.resolve())
-    except ConfigNotFoundError as e:
-        return _config_not_found(e)
+    # A wrong path is a user error: one clear line, no traceback, and no
+    # falling back to some other config.yaml.
+    config_file = Path(argv[0])
+    if not config_file.is_file():
+        log.error("Failed to load configuration: file not found: %s", config_file.resolve())
+        return 1
+    log.info("Using configuration file: %s", config_file.resolve())
 
     result = generate(config_file, on_log=_log_to_console)
     return 0 if result.success else 1
-
-
-def _config_not_found(error: ConfigNotFoundError) -> int:
-    """A missing config.yaml is a user error: one clear line, no traceback."""
-    log.error("Failed to load configuration: %s", error)
-    return 1
 
 
 if __name__ == "__main__":

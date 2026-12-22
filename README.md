@@ -55,7 +55,7 @@ python main.py
 python main.py                       # เปิดหน้าจอตาม "gui" ใน app_state.json (ค่าเริ่มต้น tk)
 python main.py --qt                  # เปิดหน้าจอ Qt (--tk = หน้าจอ Tk) ไม่สนค่าใน app_state.json
 python main.py config/config.yaml    # รันแบบ CLI ไม่เปิดหน้าจอ
-python main.py --cli                 # รันแบบ CLI ด้วย config/config.yaml (หรือ config.yaml) ในโฟลเดอร์ปัจจุบัน
+python main.py --cli config/config.yaml   # เหมือนบรรทัดบน
 python main.py --version             # แสดงเวอร์ชัน
 ```
 
@@ -68,6 +68,9 @@ python main.py --version             # แสดงเวอร์ชัน
 | `run_inspirecli.bat` / `.sh` | รันแบบ CLI ด้วย `config\config.yaml` ใช้ `dist\InspireCliGenerator-cli.exe` ถ้ามี ไม่มีก็ใช้ `python main.py` เขียนผลลง `execution_log.txt` |
 
 exe ใช้แบบเดียวกัน: `InspireCliGenerator.exe` = หน้าจอ, `InspireCliGenerator-cli.exe config\config.yaml` = CLI
+
+โหมด CLI ต้องระบุ path ของไฟล์ config เสมอ ถ้าไม่ระบุจะแจ้ง error และจบด้วย exit code 2
+ถ้าระบุ path แต่ไม่มีไฟล์จะจบด้วย exit code 1 โปรแกรมจะไม่ไปหา config.yaml ที่อื่นแทน
 
 **เลือกหน้าจอเริ่มต้น:** แก้ `"gui"` ใน `app_state.json` (โฟลเดอร์ที่เปิดโปรแกรม ไฟล์เดียวกับที่จำ config ล่าสุด)
 

@@ -8,9 +8,9 @@
                                            app_state.json says
 - `python main.py path/to/config.yaml` -> runs headless (CLI/batch mode), no GUI
 - `python main.py --version`           -> prints the program version
-- `python main.py --cli`               -> runs headless using the normal config
-                                           search (config/config.yaml, then
-                                           config.yaml, in the current directory)
+- `python main.py --cli path/to/config.yaml` -> same as the line above; the
+                                           path is required - without it the
+                                           CLI reports an error (exit code 2)
 
 This mirrors the Kotlin project's two entry points (`Main.kt` for CLI,
 `WebServer.kt` for the browser UI) collapsed into one launcher, matching how

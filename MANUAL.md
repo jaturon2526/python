@@ -253,6 +253,10 @@ dist\InspireCliGenerator-cli.exe config\config.yaml
 
 `run_inspirecli.bat` เช็คให้อัตโนมัติอยู่แล้วว่ามี `.exe` ตัวนี้หรือยัง ถ้ามีจะใช้ `.exe` เลย ไม่ต้องมี Python
 
+**ต้องระบุ path ของไฟล์ config ทุกครั้ง** ถ้าไม่ระบุ โปรแกรมจะแจ้ง `No configuration file given` แล้วจบด้วย
+exit code 2 ถ้าระบุ path แต่ไม่มีไฟล์นั้น จะแจ้ง `Failed to load configuration: file not found` แล้วจบด้วย
+exit code 1 ทั้งสองกรณีจะไม่ไปหา `config.yaml` ที่อื่นมาใช้แทน กันการรันผิด config โดยไม่รู้ตัว
+
 โหมดนี้จะไม่เปิดหน้าต่างใดๆ ทำงานเสร็จแล้วจบโปรแกรมเลย (exit code 0 = สำเร็จ, ไม่ใช่ 0 = มี error) เหมาะกับ
 การตั้ง schedule เพราะไม่ต้องมีคนมานั่งกดปุ่มเอง
 

@@ -629,6 +629,7 @@ python main.py</pre></div>
 <h2><span class="num">14</span>Placeholder <code>${…}</code></h2>
 <p>อ้างถึงค่าอื่นในไฟล์เดียวกันได้ด้วย <code>${ส่วน.ชื่อ}</code> โปรแกรมแทนค่าตอน Generate และตอน Read ส่วนในไฟล์ยังเก็บเป็นข้อความเดิม แก้ที่เดียวได้หลายจุด</p>
 <div class="table-wrap"><table>
+  <li>ต้องระบุ path ของไฟล์ config ทุกครั้ง ถ้าไม่ระบุจะแจ้ง <code>No configuration file given</code> (exit code 2) ถ้าไม่มีไฟล์นั้นจะแจ้ง <code>Failed to load configuration: file not found</code> (exit code 1) โปรแกรมจะไม่ไปหา config.yaml ที่อื่นมาใช้แทน</li>
 <thead><tr><th>Placeholder</th><th>มาจาก</th></tr></thead>
 <tbody>
 <tr><td><code>${path.input}</code></td><td>Input dir (หรือโฟลเดอร์ย่อยเมื่อเปิด Read sub folders)</td></tr>

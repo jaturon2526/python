@@ -44,8 +44,9 @@ def resolve_config_file(explicit_path: Optional[str]) -> Path:
     current working directory in front, then a few likely alternates (for
     "double-clicked the .bat/.exe from somewhere else" cases).
 
-    An explicit path (first CLI argument, or a path chosen in the GUI) always
-    wins when given and it exists.
+    Used by the GUI only. An explicit path (a path chosen in the GUI) always
+    wins when given and it exists. The CLI does not search: it needs a path
+    (`cli.main`).
     """
     if explicit_path:
         explicit = Path(explicit_path)
