@@ -236,9 +236,9 @@ jobs:
       # The built file itself: --version works, no path = exit 2, missing file = exit 1.
       - name: Smoke test
         run: |
-          set -uo pipefail
+          set +e  # the exit codes below are the test; GitHub's bash runs with -e
           cli=dist/InspireCliGenerator-cli
-          "$cli" --version
+          "$cli" --version || exit 1
           "$cli"; [ $? -eq 2 ] || { echo "no config path should exit 2" >&2; exit 1; }
           "$cli" /nope/config.yaml; [ $? -eq 1 ] || { echo "missing config should exit 1" >&2; exit 1; }
           ldd --version | head -1
