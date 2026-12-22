@@ -49,3 +49,18 @@ def test_an_existing_config_path_is_generated(tmp_path):
         code = cli.main([str(config)])
     assert code == 0
     assert generate.call_args.args[0] == config
+
+
+def test_cli_imports_no_window_library():
+    # The Linux build (build_cli_linux.spec) leaves Tk, Qt and Pillow out:
+    # anything the CLI imports must work without them.
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, inspirecli.cli; "
+        "print([m for m in sys.modules if m.split('.')[0] in "
+        "('tkinter', 'customtkinter', 'PySide6', 'PIL') or m.startswith('inspirecli.gui')])"
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout
+    assert out.strip() == "[]"

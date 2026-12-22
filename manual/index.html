@@ -639,6 +639,19 @@ python main.py</pre></div>
   <li><b>Action: Start a program</b>Program: <code>…\dist\InspireCliGenerator-cli.exe</code> Arguments: <code>config\config.yaml</code></li>
   <li><b>Start in</b>ใส่โฟลเดอร์ <code>…\dist</code> เพื่อให้หา config และ job-config เจอ</li>
 </ol>
+<h3>CLI บน Linux</h3>
+<p>หน้า Releases มี <code>InspireCliGenerator-cli-linux-vX.Y.Z.tar.gz</code> เป็นตัว CLI อย่างเดียว ไม่มีหน้าจอ</p>
+<div class="code"><pre>tar -xzf InspireCliGenerator-cli-linux-vX.Y.Z.tar.gz
+cd InspireCliGenerator-cli-linux
+./InspireCliGenerator-cli config/config.yaml</pre></div>
+<ul>
+  <li>ต้องมี InspireCLI / InspirePSCLI ตัว Linux ใน config ใส่ path เต็มของไฟล์ (ไม่มี <code>.exe</code> ก็ได้)</li>
+  <li>path ทุกตัวใน config.yaml ต้องเป็นแบบ Linux เช่น <code>/data/input</code> ไม่ใช่ <code>C:\...</code></li>
+  <li>External Tools รันผ่าน <code>/bin/sh</code> คำสั่ง cmd / PowerShell ของ Windows ใช้ไม่ได้</li>
+  <li>ใช้ได้กับ Linux ที่ glibc 2.35 ขึ้นไป (ดูด้วย <code>ldd --version</code>)</li>
+  <li>แก้ config ด้วยหน้าจอบน Windows แล้ว copy ไปใช้ได้ (เปลี่ยน path ก่อน) ถ้ามีรหัสผ่านที่เข้ารหัสต้อง copy <code>secret.key</code> ไปไว้ข้าง config.yaml ด้วย</li>
+  <li>ตั้งเวลาด้วย cron เรียก <code>run_inspirecli.sh</code> ได้ ผลจะเขียนลง <code>execution_log.txt</code></li>
+</ul>
 </section>
 
 <!-- =============================================================== -->

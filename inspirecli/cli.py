@@ -28,7 +28,10 @@ from .runner import generate
 
 log = logging.getLogger("Main")
 
-USAGE = "Usage: InspireCliGenerator-cli.exe <path\\to\\config.yaml>  (or: python main.py <path\\to\\config.yaml>)"
+if sys.platform == "win32":
+    USAGE = "Usage: InspireCliGenerator-cli.exe <path\\to\\config.yaml>  (or: python main.py <path\\to\\config.yaml>)"
+else:
+    USAGE = "Usage: ./InspireCliGenerator-cli <path/to/config.yaml>  (or: python3 main.py <path/to/config.yaml>)"
 
 
 def _configure_logging() -> None:

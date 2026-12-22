@@ -1,11 +1,12 @@
 # CI for inspire-cli-generator (Python).
 #
 #   every push to main / every PR : secret scan + lint + tests + dependency audit (Linux, fast)
-#   tag v*  or  "Run workflow"    : the above + Windows .exe build    (artifact download)
-#   tag v* only                   : + GitHub Release with the zip     (Releases page)
+#   tag v*  or  "Run workflow"    : the above + Windows .exe build + Linux CLI build (artifacts)
+#   tag v* only                   : + GitHub Release with the zip + tar.gz (Releases page)
 #
 # Release:  git tag v1.1.0 && git push origin v1.1.0
-#           -> Releases -> v1.1.0 -> InspireCliGenerator-v1.1.0.zip
+#           -> Releases -> v1.1.0 -> InspireCliGenerator-v1.1.0.zip (Windows)
+#                                    InspireCliGenerator-cli-linux-v1.1.0.tar.gz (Linux, CLI only)
 name: CI
 
 on:
@@ -191,13 +192,87 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Linux: the command-line program only (no window), one file, built from
+  # build_cli_linux.spec. ubuntu-22.04 on purpose: the binary runs on Linux
+  # with glibc 2.35 or newer, an older runner = more servers it runs on.
+  build-linux-cli:
+    name: Build Linux CLI
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: [secrets, lint-test, audit]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      # requirements.txt without the windows (PySide6, customtkinter, Pillow):
+      # the CLI never imports them, and the spec leaves them out.
+      - name: Install dependencies (CLI only)
+        run: |
+          set -euo pipefail
+          grep -viE '^(PySide6|customtkinter|Pillow)' requirements.txt > "$RUNNER_TEMP/requirements-cli.txt"
+          cat "$RUNNER_TEMP/requirements-cli.txt"
+          python -m pip install -r "$RUNNER_TEMP/requirements-cli.txt" "$(grep -i '^pyinstaller' requirements-dev.txt)"
+
+      - name: Check tag matches __version__
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(python -c 'import inspirecli; print(inspirecli.__version__)')"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match inspirecli.__version__ = $version" >&2
+            exit 1
+          fi
+
+      - name: PyInstaller
+        run: pyinstaller --noconfirm --clean build_cli_linux.spec
+
+      # The built file itself: --version works, no path = exit 2, missing file = exit 1.
+      - name: Smoke test
+        run: |
+          set -uo pipefail
+          cli=dist/InspireCliGenerator-cli
+          "$cli" --version
+          "$cli"; [ $? -eq 2 ] || { echo "no config path should exit 2" >&2; exit 1; }
+          "$cli" /nope/config.yaml; [ $? -eq 1 ] || { echo "missing config should exit 1" >&2; exit 1; }
+          ldd --version | head -1
+
+      - name: Assemble release folder (no secrets, no real config)
+        run: |
+          set -euo pipefail
+          out="InspireCliGenerator-cli-linux"
+          mkdir -p "$out/config"
+          cp dist/InspireCliGenerator-cli run_inspirecli.sh "$out/"
+          chmod +x "$out/InspireCliGenerator-cli" "$out/run_inspirecli.sh"
+          cp config/config.example.yaml "$out/config/"
+          cp -r job-config "$out/job-config"
+          leaked="$(find "$out" \( -name secret.key -o -name config.yaml -o -name app_state.json \))"
+          [ -z "$leaked" ] || { echo "Refusing to package machine-local files: $leaked" >&2; exit 1; }
+          tar -czf "InspireCliGenerator-cli-linux-${GITHUB_REF_NAME}.tar.gz" "$out"
+          tar -tzvf "InspireCliGenerator-cli-linux-${GITHUB_REF_NAME}.tar.gz"
+
+      # tar.gz inside the artifact: it keeps the executable bit (a plain
+      # artifact folder would lose it).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InspireCliGenerator-cli-linux-${{ github.ref_name }}
+          path: InspireCliGenerator-cli-linux-${{ github.ref_name }}.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
   # A tag build also becomes a GitHub Release with the folder as a zip (kept,
   # unlike the 30-day artifact). Only this job may write to the repo, and it
   # runs no pip / PyInstaller code. Notes: the version's entry in MANUAL.md.
   release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-exe]
+    needs: [build-exe, build-linux-cli]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -212,6 +287,11 @@ jobs:
         with:
           name: InspireCliGenerator-${{ github.ref_name }}
           path: InspireCliGenerator-${{ github.ref_name }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: InspireCliGenerator-cli-linux-${{ github.ref_name }}
+          path: .
 
       - name: Zip the program folder
         run: zip -r -q "InspireCliGenerator-${GITHUB_REF_NAME}.zip" "InspireCliGenerator-${GITHUB_REF_NAME}"
@@ -245,9 +325,10 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           zip="InspireCliGenerator-${GITHUB_REF_NAME}.zip"
+          tgz="InspireCliGenerator-cli-linux-${GITHUB_REF_NAME}.tar.gz"
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
+            gh release upload "$GITHUB_REF_NAME" "$zip" "$tgz" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag \
+            gh release create "$GITHUB_REF_NAME" "$zip" "$tgz" --verify-tag \
               --title "Inspire CLI Generator ${GITHUB_REF_NAME}" --notes-file notes.md
           fi

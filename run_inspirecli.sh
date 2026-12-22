@@ -1,5 +1,12 @@
 #!/bin/bash
-# Python port of run_inspirecli.sh - see run_inspirecli.bat for the full explanation.
+# Runs the CLI (no window) on Linux / macOS: loads config/config.yaml, builds the
+# InspireCLI batch commands, writes them, then runs InspireCLI. See
+# run_inspirecli.bat for the Windows version.
+#
+# Uses the Linux build when it is there - InspireCliGenerator-cli next to this
+# script (the release .tar.gz) or dist/InspireCliGenerator-cli (a local
+# `pyinstaller build_cli_linux.spec`) - so no Python is needed; otherwise
+# `python3 main.py` (needs `pip install -r requirements.txt` first).
 
 PROJECT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CONFIG_FILE="$PROJECT_DIR/config/config.yaml"
@@ -13,9 +20,13 @@ log_message "Starting process..."
 
 cd "$PROJECT_DIR" || exit 1
 
-python3 main.py "$CONFIG_FILE" &
-PID=$!
-wait $PID
+if [ -x "$PROJECT_DIR/InspireCliGenerator-cli" ]; then
+    "$PROJECT_DIR/InspireCliGenerator-cli" "$CONFIG_FILE"
+elif [ -x "$PROJECT_DIR/dist/InspireCliGenerator-cli" ]; then
+    "$PROJECT_DIR/dist/InspireCliGenerator-cli" "$CONFIG_FILE"
+else
+    python3 main.py "$CONFIG_FILE"
+fi
 STATUS=$?
 
 if [ $STATUS -ne 0 ]; then

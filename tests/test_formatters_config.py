@@ -82,6 +82,8 @@ def test_formatters_editor_rows_to_yaml_entries():
     "C:/Program Files/Quadient/Inspire Designer/InspirePSCLI.exe",
     r"C:\Program Files\Quadient\Inspire Designer\inspirepscli.EXE",
     "InspirePSCLI.exe",
+    "/opt/Quadient/InspirePSCLI",  # Linux: no .exe
+    "InspirePSCLI",
 ])
 def test_right_pscli_executable_is_accepted(path):
     from inspirecli.app_config import INSPIRE_PSCLI_EXE, wrong_executable
@@ -96,6 +98,7 @@ def test_swapped_or_other_executable_is_reported():
     assert wrong_executable(pscli, INSPIRE_CLI_EXE) == "Expected InspireCLI.exe, got InspirePSCLI.exe"
     assert wrong_executable("C:/x/InspireProductionServer.exe", INSPIRE_PSCLI_EXE).startswith("Expected InspirePSCLI.exe")
     assert wrong_executable("", INSPIRE_PSCLI_EXE) == "Expected InspirePSCLI.exe, got (empty)"
+    assert wrong_executable("/opt/Quadient/InspireCLI", INSPIRE_PSCLI_EXE) == "Expected InspirePSCLI.exe, got InspireCLI"
 
 
 def test_job_timeout_minutes():
