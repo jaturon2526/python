@@ -18,6 +18,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from typing import Any, Callable, Dict, Optional
 
 from .console_text import decode_console_line
@@ -39,6 +40,15 @@ class ExternalToolTimeoutError(Exception):
     number the user picked) - only a genuinely stuck run (see
     `run_external_tool`'s docstring) is what this feature is meant to catch.
     """
+
+
+class ExternalToolStoppedError(Exception):
+    """Raised by `run_external_tool` when `stop_event` (the Stop button) is
+    set while the tool runs. Its whole process tree is killed first."""
+
+
+# How often the wait loop looks at the Stop button.
+STOP_POLL_SECONDS = 0.2
 
 
 def _kill_process_tree(process: "subprocess.Popen[bytes]") -> None:
@@ -79,11 +89,36 @@ def _kill_process_tree(process: "subprocess.Popen[bytes]") -> None:
         process.wait(timeout=5)
 
 
+def _wait(
+    process: "subprocess.Popen[bytes]", timeout_seconds: Optional[float], stop_event: Optional[threading.Event]
+) -> int:
+    """process.wait(timeout_seconds), also ended by `stop_event`: then it
+    raises ExternalToolStoppedError (the process is still running). A run
+    without a Stop button (the CLI) waits in one call."""
+    if stop_event is None:
+        return process.wait(timeout=timeout_seconds)
+    deadline = None if timeout_seconds is None else time.monotonic() + timeout_seconds
+    while True:
+        if stop_event.is_set():
+            raise ExternalToolStoppedError
+        wait_for = STOP_POLL_SECONDS
+        if deadline is not None:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(process.args, timeout_seconds or 0)
+            wait_for = min(wait_for, remaining)
+        try:
+            return process.wait(timeout=wait_for)
+        except subprocess.TimeoutExpired:
+            continue
+
+
 def run_external_tool(
     path: str,
     arguments: str,
     on_output: Optional[Callable[[str], None]] = None,
     timeout_seconds: Optional[float] = None,
+    stop_event: Optional[threading.Event] = None,
 ) -> int:
     """Runs one external tool (`path`, with `arguments` appended as typed)
     and streams its combined stdout/stderr to `on_output` line by line, the
@@ -124,6 +159,9 @@ def run_external_tool(
     how long it should reasonably take. Setting it makes that judgment call
     explicit and per-tool rather than an app-wide guess that risks killing a
     legitimately slow tool.
+
+    `stop_event` (the GUI Stop button): once set, the tool's whole process
+    tree is killed and ExternalToolStoppedError is raised.
     """
     command = f'"{path}" {arguments}'.strip()
     log.info("Running external tool: %s", command)
@@ -171,7 +209,7 @@ def run_external_tool(
     reader.start()
 
     try:
-        exit_code = process.wait(timeout=timeout_seconds)
+        exit_code = _wait(process, timeout_seconds, stop_event)
     except subprocess.TimeoutExpired:
         log.warning("External tool timed out after %ss - terminating: %s", timeout_seconds, command)
         _kill_process_tree(process)
@@ -179,6 +217,11 @@ def run_external_tool(
         raise ExternalToolTimeoutError(
             f'"{path}" did not finish within {timeout_seconds:g}s and was terminated.'
         ) from None
+    except ExternalToolStoppedError:
+        log.warning("Stop requested - terminating external tool: %s", command)
+        _kill_process_tree(process)
+        reader.join(timeout=5)
+        raise ExternalToolStoppedError(f'"{path}" was stopped.') from None
 
     reader.join(timeout=5)
     if not reader.is_alive():

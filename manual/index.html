@@ -593,6 +593,7 @@ python main.py</pre></div>
 <div class="table-wrap"><table>
 <thead><tr><th>ข้อความท้าย log</th><th>ความหมาย</th></tr></thead>
 <tbody>
+  <li>ถ้ากดตอน External Tools กำลังรัน โปรแกรมจะหยุด tool ที่รันอยู่ (ทั้ง process tree) และไม่รัน tool ที่เหลือ log แสดง <code>External Tools stopped - N tool(s) not run.</code></li>
 <tr><td><code>✓ Generation completed successfully!</code></td><td>สร้างคำสั่งครบและ InspireCLI จบด้วย exit code 0</td></tr>
 <tr><td><code>Run log: D:\logs\generate_….log</code></td><td>ไฟล์ log ของรอบนี้ (อยู่ใน Inspire log dir) ส่งไฟล์นี้แทนการคัดลอกจากหน้าจอได้</td></tr>
 <tr><td><code>Stopped: N</code> / <code>⏹ Stopped</code></td><td>กด Stop ระหว่างรัน output N งานไม่ได้รันหรือถูกยกเลิก ไม่นับเป็น Failed</td></tr>

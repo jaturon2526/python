@@ -10,8 +10,9 @@ covered separately in test_inspire_service.py).
 """
 
 import textwrap
+import threading
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from inspirecli.external_tools import ExternalToolTimeoutError
 from inspirecli.runner import generate
@@ -228,7 +229,7 @@ def test_external_tools_run_in_order_after_inspirecli_succeeds(tmp_path):
 
     calls = []
 
-    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None):
+    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None, stop_event=None):
         calls.append((path, arguments))
         return 0
 
@@ -288,7 +289,7 @@ def test_one_failing_external_tool_does_not_stop_the_rest(tmp_path):
 
     calls = []
 
-    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None):
+    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None, stop_event=None):
         calls.append(path)
         if path == "broken.exe":
             raise RuntimeError("could not start")
@@ -346,7 +347,7 @@ def test_an_external_tool_timing_out_is_logged_as_a_warning_and_does_not_stop_th
 
     calls = []
 
-    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None):
+    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None, stop_event=None):
         calls.append(path)
         if path == "stuck.exe":
             assert timeout_seconds == 5.0  # the per-tool value from config.yaml reached run_external_tool
@@ -420,7 +421,7 @@ def test_disabling_inspirecli_generation_skips_straight_to_external_tools(tmp_pa
 
     calls = []
 
-    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None):
+    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None, stop_event=None):
         calls.append(path)
         return 0
 
@@ -1038,3 +1039,29 @@ def test_output_data_codec_reaches_the_command(tmp_path):
     _, command = _output_command(config, spec, lambda *_: None)
     assert command[command.index("-datacodec") + 1] == '"UTF-8"'
     assert OutputSpec.from_dict({"moduleName": "R", "config": "x.job", "dataCodec": ""}).data_codec is None
+
+
+def test_stop_during_external_tools_skips_the_rest(tmp_path):
+    from inspirecli import runner
+    from inspirecli.app_config import ExternalToolSpec
+    from inspirecli.external_tools import ExternalToolStoppedError
+
+    stop = threading.Event()
+    calls, logged = [], []
+
+    def _fake_run_external_tool(path, arguments, on_output=None, timeout_seconds=None, stop_event=None):
+        calls.append(path)
+        if path == "second.exe":
+            stop.set()  # Stop pressed while the second tool runs
+            raise ExternalToolStoppedError(path)
+        return 0
+
+    config = MagicMock(external_tools_enabled=True, external_tools=[
+        ExternalToolSpec(path=name) for name in ("first.exe", "second.exe", "third.exe", "fourth.exe")
+    ])
+    with patch("inspirecli.runner.run_external_tool", side_effect=_fake_run_external_tool):
+        runner._run_external_tools(config, lambda text, level: logged.append(text), stop)
+
+    assert calls == ["first.exe", "second.exe"]
+    assert "  ⏹ Stopped" in logged
+    assert "External Tools stopped - 2 tool(s) not run." in logged

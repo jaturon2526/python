@@ -27,7 +27,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from .app_config import INSPIRE_PSCLI_EXE, AppConfig, CacherEntry, OutputSpec, wrong_executable
 from .config_loader import load as load_config
 from .config_loader import load_with_input_override
-from .external_tools import ExternalToolTimeoutError, run_external_tool
+from .external_tools import ExternalToolStoppedError, ExternalToolTimeoutError, run_external_tool
 from .inspire_service import (
     create_batch_command,
     describe_icm,
@@ -104,7 +104,7 @@ def _resolve_folder_passes(
     return [(load_with_input_override(config_path, str(folder)), folder.name) for folder in subfolders]
 
 
-def _run_external_tools(config: AppConfig, emit: LogCallback) -> None:
+def _run_external_tools(config: AppConfig, emit: LogCallback, stop_event: Optional[threading.Event] = None) -> None:
     """Runs every configured `externalTools` entry, in list order, once
     InspireCLI is done. Deliberately called from *both* of generate()'s exit
     paths (InspireCLI succeeding and InspireCLI raising) - these tools are a
@@ -126,6 +126,8 @@ def _run_external_tools(config: AppConfig, emit: LogCallback) -> None:
     their configured tool rows in place but skip actually running them this
     time - unlike the empty-list case, that's worth a log line, since there
     genuinely were tools configured that didn't run.
+
+    Stop (`stop_event`) kills the tool that is running and skips the rest.
     """
     if not config.external_tools:
         return
@@ -140,15 +142,25 @@ def _run_external_tools(config: AppConfig, emit: LogCallback) -> None:
 
     emit("", "INFO")
     emit(f"Running {len(config.external_tools)} external tool(s)...", "INFO")
+    total = len(config.external_tools)
     for index, tool in enumerate(config.external_tools, start=1):
-        emit(f"External tool {index}/{len(config.external_tools)}: {tool.path} {tool.arguments}".rstrip(), "INFO")
+        if stop_event is not None and stop_event.is_set():
+            emit(f"External Tools stopped - {total - index + 1} tool(s) not run.", "WARNING")
+            return
+        emit(f"External tool {index}/{total}: {tool.path} {tool.arguments}".rstrip(), "INFO")
         try:
             exit_code = run_external_tool(
                 tool.path,
                 tool.arguments,
                 on_output=lambda line: emit(line, "INFO"),
                 timeout_seconds=tool.timeout_seconds,
+                stop_event=stop_event,
             )
+        except ExternalToolStoppedError:
+            emit("  ⏹ Stopped", "WARNING")
+            if index < total:
+                emit(f"External Tools stopped - {total - index} tool(s) not run.", "WARNING")
+            return
         except ExternalToolTimeoutError as e:
             # Not the generic "✗ Error" branch below on purpose - a timeout
             # isn't necessarily this tool being broken, it may just be slower
@@ -402,7 +414,7 @@ def _finish_external_tools(config: AppConfig, emit: LogCallback, stop_event: thr
     if stop_event.is_set():
         emit("External Tools skipped - the run was stopped.", "WARNING")
         return
-    _run_external_tools(config, emit)
+    _run_external_tools(config, emit, stop_event)
 
 
 @dataclass

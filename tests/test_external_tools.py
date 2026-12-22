@@ -211,3 +211,32 @@ def test_kill_falls_back_to_the_process_itself_when_there_is_no_process_group():
         external_tools._kill_process_tree(process)
     process.kill.assert_called_once()
     process.wait.assert_called_once_with(timeout=5)
+
+
+def test_stop_kills_a_running_tool_and_raises(tmp_path):
+    """A real process: Stop ends it within a moment instead of waiting."""
+    import threading
+    import time
+
+    from inspirecli.external_tools import ExternalToolStoppedError
+
+    stop = threading.Event()
+    threading.Timer(0.5, stop.set).start()
+    started = time.monotonic()
+    with pytest.raises(ExternalToolStoppedError):
+        run_external_tool(sys.executable, '-c "import time; time.sleep(30)"', stop_event=stop)
+    assert time.monotonic() - started < 10
+
+
+def test_with_a_stop_event_a_timeout_still_ends_the_tool():
+    import threading
+
+    stop = threading.Event()
+    with pytest.raises(ExternalToolTimeoutError):
+        run_external_tool(sys.executable, '-c "import time; time.sleep(30)"', timeout_seconds=0.5, stop_event=stop)
+
+
+def test_with_a_stop_event_a_tool_that_finishes_returns_its_exit_code():
+    import threading
+
+    assert run_external_tool(sys.executable, '-c "raise SystemExit(3)"', stop_event=threading.Event()) == 3
