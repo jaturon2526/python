@@ -1,7 +1,7 @@
 """SearchableComboBox pure logic: the search filter and the popup's
 placement on the field's own monitor."""
 
-from inspirecli.gui_combobox import monitor_work_area, popup_position
+from inspirecli.gui_combobox import _SearchPopup, monitor_work_area, popup_position
 from inspirecli.ui_core.display import filter_choices
 
 VALUES = [
@@ -65,3 +65,48 @@ def test_unknown_monitor_keeps_the_popup_under_the_field():
 def test_monitor_work_area_is_none_off_windows(monkeypatch):
     monkeypatch.setattr("inspirecli.gui_combobox.sys.platform", "linux")
     assert monitor_work_area(10, 10) is None
+
+class _FakePopup:
+    """Stands in for `_SearchPopup` so its focus rule runs without a display."""
+
+    def __init__(self, focused):
+        self._closed = False
+        self._focused = focused
+        self.closed = False
+        self.refocused = False
+        self._search = self
+        self.child = object()
+
+    def focus_get(self):
+        return self._focused
+
+    def _is_inside(self, widget):
+        return widget is self.child
+
+    def close(self):
+        self.closed = True
+
+    def focus_force(self):
+        self.refocused = True
+
+
+def test_popup_closes_when_another_program_takes_the_focus():
+    popup = _FakePopup(focused=None)
+    _SearchPopup._close_if_focus_left(popup)
+    assert popup.closed
+
+
+def test_popup_stays_open_when_focus_goes_back_to_the_main_window():
+    # First open after a file dialog: Windows gives the focus back to the
+    # main window right after the popup appears - it must not close.
+    popup = _FakePopup(focused=object())
+    _SearchPopup._close_if_focus_left(popup)
+    assert not popup.closed
+    assert popup.refocused
+
+
+def test_popup_keeps_focus_inside_itself():
+    popup = _FakePopup(focused=None)
+    popup._focused = popup.child
+    _SearchPopup._close_if_focus_left(popup)
+    assert not popup.closed and not popup.refocused

@@ -20,6 +20,8 @@ from __future__ import annotations
 import ctypes
 import sys
 import tkinter as tk
+import tkinter.font
+from tkinter import ttk
 from typing import Any, Callable, List, Optional, Tuple
 
 import customtkinter as ctk
@@ -92,6 +94,23 @@ def popup_position(field: Rect, width: int, height: int, area: Optional[Rect]) -
     return x, y
 
 
+def _search_icon(master: Any, background: str, font: Any) -> tk.Canvas:
+    """A magnifier drawn with two canvas shapes. Not the 🔍 emoji: the first
+    emoji label makes Windows search the fonts for it (~0.3 s or more), so the
+    first dropdown of the session opened late and looked like a missed click."""
+    try:
+        size = max(12, int(tk.font.Font(font=font).metrics("linespace") * 0.8))
+    except (tk.TclError, AttributeError):
+        size = 14
+    icon = tk.Canvas(master, width=size, height=size, background=background, highlightthickness=0, borderwidth=0)
+    r = size * 0.32
+    cx = cy = size * 0.42
+    width = max(1, round(size / 9))
+    icon.create_oval(cx - r, cy - r, cx + r, cy + r, outline="gray45", width=width)
+    icon.create_line(cx + r * 0.7, cy + r * 0.7, size - 1, size - 1, fill="gray45", width=width + 1)
+    return icon
+
+
 class SearchableComboBox(ctk.CTkComboBox):
     """Drop-in replacement for `ctk.CTkComboBox` with a searchable,
     scrollable dropdown (see module docstring)."""
@@ -128,6 +147,11 @@ class _SearchPopup(tk.Toplevel):
         super().__init__(combo)
         self.withdraw()
         self.overrideredirect(True)
+        # Owned by the main window and kept on top: without an owner, Windows
+        # can leave the popup *behind* the main window - seen on the first
+        # open after a file dialog (Read from .wfd) gave the focus back.
+        self.transient(combo.winfo_toplevel())
+        self.attributes("-topmost", True)
         self._combo = combo
         self._values = values
         self._shown: List[str] = []
@@ -150,7 +174,7 @@ class _SearchPopup(tk.Toplevel):
 
         search_row = tk.Frame(body, background=entry_bg)
         search_row.pack(fill="x", padx=4, pady=(4, 2))
-        tk.Label(search_row, text="🔍", background=entry_bg, foreground="gray45").pack(side="left", padx=(4, 0))
+        _search_icon(search_row, entry_bg, font).pack(side="left", padx=(4, 0))
         self._query = tk.StringVar()
         self._search = tk.Entry(
             search_row, textvariable=self._query, font=font, relief="flat", background=entry_bg,
@@ -165,7 +189,12 @@ class _SearchPopup(tk.Toplevel):
             highlightthickness=0, borderwidth=0, background=bg, foreground=fg,
             selectbackground=accent, selectforeground="white", height=1,
         )
-        self._scrollbar = ctk.CTkScrollbar(list_row, command=self._list.yview, width=14)
+        # A plain ttk scrollbar, not CTkScrollbar: any CTk widget makes
+        # CustomTkinter track this popup's monitor Scale. The popup is built on
+        # the primary monitor and then moved under the field, so on a second
+        # monitor with another Scale CustomTkinter faded it to 15 % for a
+        # rescale - the first dropdown there looked empty / behind the window.
+        self._scrollbar = ttk.Scrollbar(list_row, orient="vertical", command=self._list.yview)
         self._list.configure(yscrollcommand=self._scrollbar.set)
         self._list.pack(side="left", fill="both", expand=True)
         self._empty = tk.Label(body, text="No match", font=font, background=bg, foreground="gray50")
@@ -194,6 +223,8 @@ class _SearchPopup(tk.Toplevel):
         self._refilter(select=current)
         self.deiconify()
         self.lift()
+        self.update_idletasks()
+        self.lift()  # again once mapped - the first lift can come before Windows shows it
         self._search.focus_force()
         # Deferred again: the click that opened this popup is still being
         # handled, and CTk's window-wide <Button-1> binding (CTk 6) would
@@ -285,8 +316,15 @@ class _SearchPopup(tk.Toplevel):
             focused = self.focus_get()
         except (KeyError, tk.TclError):  # focus is in a widget Tk can't name (e.g. another app)
             focused = None
-        if not self._is_inside(focused):
+        if focused is None:  # another program has the focus (Alt+Tab, a click outside the app)
             self.close()
+        elif not self._is_inside(focused):
+            # Focus went to a widget of this app - on the first open after a
+            # file dialog, Windows hands it back to the main window right
+            # after the popup appears. Closing here made the list flash and
+            # vanish, so it needed a second click. Clicks elsewhere in the app
+            # still close it (grab + _click_outside); take the focus back.
+            self._search.focus_force()
 
     def close(self, notify: bool = True) -> None:
         if self._closed:
