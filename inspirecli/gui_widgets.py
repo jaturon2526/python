@@ -15,6 +15,8 @@ import customtkinter as ctk
 import tkinter as tk
 from tkinter import filedialog, messagebox
 
+from .ui_core.display import LOG_SCROLL_TO_END
+
 
 # Log panel: the colour tag Tk uses for log_highlights() spans.
 HIGHLIGHT_TAG = "HIGHLIGHT"
@@ -66,19 +68,29 @@ def attach_entry_context_menu(entry: ctk.CTkEntry) -> None:
 
 def attach_textbox_context_menu(textbox: ctk.CTkTextbox) -> None:
     """Same idea as `attach_entry_context_menu`, for the read-only log box -
-    only Copy and Select All make sense there (it's `state="disabled"`, so
-    there's nothing to Cut or Paste into).
+    Copy and Select All (it's `state="disabled"`, so there's nothing to Cut
+    or Paste into), and Scroll to end: back to the last line, so the log
+    follows new lines again.
     """
     real_text = textbox._textbox  # the plain tkinter.Text widget underneath
 
     menu = tk.Menu(real_text, tearoff=0)
     menu.add_command(label="Copy", command=lambda: real_text.event_generate("<<Copy>>"))
     menu.add_command(label="Select All", command=lambda: real_text.tag_add("sel", "1.0", "end"))
+    menu.add_separator()
+    menu.add_command(label=LOG_SCROLL_TO_END, command=lambda: scroll_text_to_end(real_text))
 
     def show_menu(event: Any) -> None:
         menu.tk_popup(event.x_root, event.y_root)
 
     real_text.bind("<Button-3>", show_menu)
+
+
+def scroll_text_to_end(text: Any) -> None:
+    """Shows the last line of a Text widget; the log panel follows new lines
+    again from there (it follows while the view is at the end)."""
+    text.see("end")
+    text.yview_moveto(1.0)
 
 
 def entry_row(

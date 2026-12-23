@@ -174,6 +174,34 @@ def test_log_lines_from_a_worker_thread_arrive_in_order(qapp, window):
     assert window.log_lines()[-1] == "line 499"
 
 
+def test_log_menu_scroll_to_end_makes_the_log_follow_again(qapp, window):
+    window.show()
+    qapp.processEvents()
+    try:
+        window.clear_logs()
+        for i in range(400):
+            window.append_log(f"line {i}", "INFO")
+        window.flush_log()
+        bar = window.log_view.verticalScrollBar()
+        assert bar.maximum() > 0
+        bar.setValue(0)  # the user scrolled up to read
+        window.append_log("more", "INFO")
+        window.flush_log()
+        assert bar.value() == 0  # keeps the reader's place
+
+        menu = window.log_context_menu()
+        action = next(a for a in menu.actions() if a.text() == "Scroll to end")
+        action.trigger()
+        menu.deleteLater()
+        assert bar.value() == bar.maximum()
+
+        window.append_log("after", "INFO")
+        window.flush_log()
+        assert bar.value() == bar.maximum()  # follows new lines again
+    finally:
+        window.close()
+
+
 def test_generate_without_a_config_warns(window, monkeypatch):
     warned = []
     monkeypatch.setattr("inspirecli.gui_qt.window.QMessageBox.warning", lambda *a, **_k: warned.append(a[1]))

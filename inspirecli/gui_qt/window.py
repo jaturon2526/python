@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -45,7 +46,14 @@ from ..inspire_service import WorkflowInfo
 from ..runner import GenerationResult
 from ..ui_core import session
 from ..ui_core.config_document import ConfigDocument, ConfigDocumentError
-from ..ui_core.display import HIGHLIGHT_COLORS, LOG_COLORS, LOG_MAX_LINES, log_highlights, log_tag_for
+from ..ui_core.display import (
+    HIGHLIGHT_COLORS,
+    LOG_COLORS,
+    LOG_MAX_LINES,
+    LOG_SCROLL_TO_END,
+    log_highlights,
+    log_tag_for,
+)
 from ..ui_core.form_model import fields_from_tree, tree_from_fields
 from ..ui_core.icons import ICON_SIZE, render_icon
 from .config_form import ConfigForm
@@ -249,6 +257,8 @@ class MainWindow(QMainWindow):
         self.log_view = QPlainTextEdit(panel)
         self.log_view.setReadOnly(True)
         self.log_view.setMaximumBlockCount(LOG_MAX_LINES)
+        self.log_view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.log_view.customContextMenuRequested.connect(self._show_log_menu)
         layout.addWidget(self.log_view, 1)
 
         clear = QPushButton("Clear Logs")
@@ -459,6 +469,24 @@ class MainWindow(QMainWindow):
 
     def _queue_log_line(self, message: str, level: str) -> None:
         self._pending_log.append((message, level))
+
+    def log_context_menu(self) -> QMenu:
+        """The log panel's right-click menu: Qt's own (Copy, Select All) plus
+        Scroll to end - back to the last line, so the log follows new lines
+        again (flush_log follows while the view is at the end)."""
+        menu = self.log_view.createStandardContextMenu()
+        menu.addSeparator()
+        menu.addAction(LOG_SCROLL_TO_END, self.scroll_log_to_end)
+        return menu
+
+    def _show_log_menu(self, pos: Any) -> None:
+        menu = self.log_context_menu()
+        menu.exec(self.log_view.viewport().mapToGlobal(pos))
+        menu.deleteLater()
+
+    def scroll_log_to_end(self) -> None:
+        bar = self.log_view.verticalScrollBar()
+        bar.setValue(bar.maximum())
 
     def flush_log(self) -> None:
         """Writes up to LOG_BATCH_LINES queued lines in one edit

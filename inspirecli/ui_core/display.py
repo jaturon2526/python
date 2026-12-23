@@ -30,6 +30,9 @@ _ERROR_WORD = re.compile(r"\berror\b", re.IGNORECASE)
 _WARNING_WORD = re.compile(r"\bwarning\b", re.IGNORECASE)
 
 LOG_MAX_LINES = 5000  # oldest lines leave the log panel beyond this (the run log file keeps every line)
+# Log panel right-click item: jumps to the last line, and the log follows new
+# lines again (it only follows while the view is at the end).
+LOG_SCROLL_TO_END = "Scroll to end"
 
 
 def log_tag_for(message: str, level: str) -> str:

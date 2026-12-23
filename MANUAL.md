@@ -214,6 +214,7 @@ dir แล้วกด Generate ทีละรอบ
 
 **ฝั่งขวา (Execution)** — ปุ่ม Generate และหน้าต่าง log ที่อัปเดตแบบ real-time ระหว่างรัน (กด Generate แล้วจะ
 ไม่มีหน้าต่างดำ (console) ของ Windows โผล่ขึ้นมาระหว่างรัน InspireCLI — ดู log ในหน้าต่าง GUI แทนได้เลย)
+ถ้าเลื่อนขึ้นไปอ่าน log เก่า หน้าจอจะหยุดเลื่อนตาม คลิกขวาในช่อง log → **Scroll to end** เพื่อกลับลงล่างสุดและให้ log ไหลต่อ
 
 **แถบบนสุด** — ปุ่ม Save Config (บันทึกฟอร์มปัจจุบันลงไฟล์), New Config (สร้าง config ใหม่ คัดลอก Tools / Settings / Path / ICM / Database จากฟอร์ม ส่วนอื่นว่าง),
 Open Config (เปิดไฟล์ config.yaml อื่น), และ **About** (ขวาสุด) — กด About เพื่อเปิดหน้าต่างแสดงชื่อผู้พัฒนา,
