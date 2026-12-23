@@ -86,9 +86,11 @@ INSPIRE_PSCLI_EXE = "InspirePSCLI.exe"
 def wrong_executable(path: str, expected_name: str) -> str:
     """"" when `path` is (case-insensitively) a file named `expected_name`,
     otherwise a message saying so. Only the name is checked, not existence.
-    Windows and / separators both count."""
+    Windows and / separators both count, and the name may leave out ".exe"
+    (the Linux InspireCLI / InspirePSCLI have no extension)."""
     name = path.strip().replace("\\", "/").rsplit("/", 1)[-1]
-    if name.lower() == expected_name.lower():
+    expected = expected_name.lower()
+    if name.lower() in (expected, expected.removesuffix(".exe")):
         return ""
     return f"Expected {expected_name}, got {name or '(empty)'}"
 

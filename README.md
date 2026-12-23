@@ -13,6 +13,7 @@
   แก้ทีละแถวได้ในหน้าจอ อ่านรายการ parameter จากไฟล์ `.wfd` ได้ และทดสอบ Formatter ได้
 - เชื่อมต่อ ICM: เลือก branch และ approval state ได้ รหัสผ่านใน config.yaml ถูกเข้ารหัส (`ENC2:` AES-GCM)
 - แจกเป็น exe ได้ ไม่ต้องลง Python (ดาวน์โหลดจากหน้า [Releases](https://github.com/jaturon2526/python/releases))
+- มีตัว CLI สำหรับ Linux (ไม่มีหน้าจอ) ในหน้า Releases ด้วย
 
 ## สารบัญ
 
@@ -36,6 +37,21 @@
 2. แตกไฟล์ไว้ในโฟลเดอร์ที่เขียนไฟล์ได้ จะได้ `InspireCliGenerator.exe`, `InspireCliGenerator-cli.exe` และ `_internal\`
    (`_internal\` ต้องอยู่ข้าง exe เสมอ)
 3. copy `config\config.example.yaml` เป็น `config\config.yaml` แล้วเปิด `InspireCliGenerator.exe` เพื่อแก้ค่า
+
+### แบบ CLI บน Linux (ไม่มีหน้าจอ)
+
+```bash
+tar -xzf InspireCliGenerator-cli-linux-vX.Y.Z.tar.gz
+cd InspireCliGenerator-cli-linux
+cp config/config.example.yaml config/config.yaml   # แก้ค่าให้เป็น path ของ Linux
+./InspireCliGenerator-cli config/config.yaml        # หรือ ./run_inspirecli.sh
+```
+
+- ต้องมี InspireCLI / InspirePSCLI ตัว Linux ใน config ใส่ path เต็มของไฟล์ (ไม่มี `.exe` ก็ได้)
+- path ทุกตัวใน config.yaml ต้องเป็นแบบ Linux (`/data/...`) ไม่ใช่ `C:\...`
+- External Tools รันผ่าน `/bin/sh` แทน cmd.exe คำสั่ง cmd / PowerShell ของ Windows ใช้ไม่ได้
+- build บน ubuntu-22.04 ใช้ได้กับ Linux ที่ glibc 2.35 ขึ้นไป (ดูด้วย `ldd --version`)
+- แก้ config ด้วยหน้าจอบน Windows แล้ว copy ไปได้ แต่ต้องเปลี่ยน path ก่อน และ copy `secret.key` ไปด้วยถ้ามีรหัสผ่านที่เข้ารหัส
 
 ### แบบรันจากโค้ด
 
@@ -136,6 +152,7 @@ job-config/*.job             ตัวอย่างไฟล์ job
 manual/                      คู่มือในโปรแกรม (HTML + ภาพ)
 tests/                       pytest (Qt tests รันแบบ offscreen)
 build_exe.bat / .spec        build exe ด้วย PyInstaller
+cli_main.py                  entry ของ CLI บน Linux (build_cli_linux.spec, build ใน CI)
 CLAUDE.md                    กติกาโปรเจกต์: แก้หน้าจอต้องแก้ทั้ง Tk และ Qt พร้อมกัน + แผนที่ไฟล์คู่กัน
 ```
 
@@ -167,7 +184,8 @@ python -m pip_audit -r requirements.txt -r requirements-dev.txt
 | Lint + tests | `ruff check .` และ `pytest` บน Linux (Qt แบบ offscreen) |
 | Dependency audit | `pip-audit` ตรวจ library ใน requirements กับฐานข้อมูลช่องโหว่ (CVE) ถ้าเจอจะไม่ build exe — แก้โดยขยับเวอร์ชันใน requirements |
 | Build Windows exe | เฉพาะ tag `v*` หรือกด "Run workflow" — tag ต้องตรงกับ `__version__` (มีแค่ `config.example.yaml` ไม่มี config จริง / secret.key) |
-| GitHub Release | เฉพาะ tag `v*` — zip โปรแกรมแล้วสร้างหน้า Release ข้อความมาจาก changelog ใน `MANUAL.md` ตามด้วย commit ตั้งแต่ tag ก่อนหน้า แยก Features / Fixes / Other |
+| Build Linux CLI | เฉพาะ tag `v*` หรือกด "Run workflow" — build `InspireCliGenerator-cli` ด้วย `build_cli_linux.spec` บน ubuntu-22.04 ทดสอบรันจริง (`--version`, ไม่ใส่ path = exit 2) แล้วทำเป็น tar.gz |
+| GitHub Release | เฉพาะ tag `v*` — zip โปรแกรม (Windows) + tar.gz (Linux CLI) แล้วสร้างหน้า Release ข้อความมาจาก changelog ใน `MANUAL.md` ตามด้วย commit ตั้งแต่ tag ก่อนหน้า แยก Features / Fixes / Other |
 
 นอกจากนี้ GitHub เปิดไว้: **Dependabot** (แจ้งเตือน + เปิด PR อัปเดต library ที่มีช่องโหว่), **CodeQL**
 (สแกนโค้ด Python) และ **secret scanning + push protection**
@@ -188,7 +206,8 @@ git tag vX.Y.Z
 git push origin main vX.Y.Z
 ```
 
-run ของ tag จะ build exe แล้วสร้าง Release ให้ → ดาวน์โหลด `InspireCliGenerator-vX.Y.Z.zip` จากหน้า Releases
+run ของ tag จะ build exe และ Linux CLI แล้วสร้าง Release ให้ → ดาวน์โหลด `InspireCliGenerator-vX.Y.Z.zip` (Windows)
+และ `InspireCliGenerator-cli-linux-vX.Y.Z.tar.gz` (Linux) จากหน้า Releases
 
 กติกา
 

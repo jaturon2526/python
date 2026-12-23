@@ -261,6 +261,19 @@ exit code 1 ทั้งสองกรณีจะไม่ไปหา `config
 โหมดนี้จะไม่เปิดหน้าต่างใดๆ ทำงานเสร็จแล้วจบโปรแกรมเลย (exit code 0 = สำเร็จ, ไม่ใช่ 0 = มี error) เหมาะกับ
 การตั้ง schedule เพราะไม่ต้องมีคนมานั่งกดปุ่มเอง
 
+**CLI บน Linux:** หน้า Releases มี `InspireCliGenerator-cli-linux-vX.Y.Z.tar.gz` (CLI อย่างเดียว ไม่มีหน้าจอ)
+
+```bash
+tar -xzf InspireCliGenerator-cli-linux-vX.Y.Z.tar.gz
+cd InspireCliGenerator-cli-linux
+./InspireCliGenerator-cli config/config.yaml   # หรือ ./run_inspirecli.sh (ใช้กับ cron ได้)
+```
+
+- ต้องมี InspireCLI / InspirePSCLI ตัว Linux ใส่ path เต็มของไฟล์ใน config (ไม่มี `.exe` ก็ได้)
+- path ทุกตัวใน config.yaml ต้องเป็นแบบ Linux (`/data/...`) External Tools รันผ่าน `/bin/sh` แทน cmd.exe
+- ใช้ได้กับ Linux ที่ glibc 2.35 ขึ้นไป (`ldd --version`)
+- ถ้ามีรหัสผ่านที่เข้ารหัส ต้อง copy `secret.key` ไปไว้ข้าง config.yaml ด้วย
+
 ## 5. การ Build เป็นไฟล์ .exe แบบพร้อมใช้
 
 ทำครั้งเดียวก็พอ (ทำใหม่เฉพาะตอนแก้โค้ด) ได้ไฟล์ที่เอาไปรันบนเครื่องอื่นได้โดยไม่ต้องลง Python
