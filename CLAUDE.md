@@ -133,8 +133,9 @@ shared by both windows - keep them the same.
   changelog (section 9; the Release notes start with it, then CI adds the
   commits since the previous tag by type), set the version and
   date in `manual/index.html` (hero chips + footer), tag `vX.Y.Z`, push.
-- A tag run: Lint + tests -> Build Windows exe (tag must equal `__version__`)
-  -> GitHub Release with `InspireCliGenerator-vX.Y.Z.zip`.
+- A tag run: Lint + tests -> Build Windows exe + Build Linux CLI (tag must
+  equal `__version__`) -> GitHub Release with `InspireCliGenerator-vX.Y.Z.zip`
+  and `InspireCliGenerator-cli-linux-vX.Y.Z.tar.gz`.
 - **A pushed tag is never moved or deleted.** If its CI fails or something is
   missing, fix it and release the next version (v1.17.0 -> v1.17.1). Fix CI
   on `main` first and let its Lint + tests pass before tagging.
